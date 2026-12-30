@@ -1,14 +1,16 @@
 ﻿using Dalamud.Game.Command;
 using Dalamud.IoC;
 using Dalamud.Plugin;
-using System.IO;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
-using SamplePlugin.Windows;
+using ECommons;
+using ECommons.EzIpcManager;
+using ArmouryX.IPC;
+using ArmouryX.Windows;
 
-namespace SamplePlugin;
+namespace ArmouryX;
 
-public sealed class Plugin : IDalamudPlugin
+public sealed class ArmouryX : IDalamudPlugin
 {
     [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
@@ -21,20 +23,22 @@ public sealed class Plugin : IDalamudPlugin
     private const string CommandName = "/pmycommand";
 
     public Configuration Configuration { get; init; }
+    public PenumbraIpc Penumbra { get; }
+    public GlamourerIpc Glamourer { get; }
 
-    public readonly WindowSystem WindowSystem = new("SamplePlugin");
+    public readonly WindowSystem WindowSystem = new("ArmouryX");
     private ConfigWindow ConfigWindow { get; init; }
     private MainWindow MainWindow { get; init; }
 
-    public Plugin()
+    public ArmouryX()
     {
+        ECommonsMain.Init(PluginInterface, this);
+        Penumbra = new PenumbraIpc();
+        Glamourer = new GlamourerIpc();
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
 
-        // You might normally want to embed resources and load them from the manifest stream
-        var goatImagePath = Path.Combine(PluginInterface.AssemblyLocation.Directory?.FullName!, "goat.png");
-
         ConfigWindow = new ConfigWindow(this);
-        MainWindow = new MainWindow(this, goatImagePath);
+        MainWindow = new MainWindow(this);
 
         WindowSystem.AddWindow(ConfigWindow);
         WindowSystem.AddWindow(MainWindow);
@@ -56,7 +60,7 @@ public sealed class Plugin : IDalamudPlugin
 
         // Add a simple message to the log with level set to information
         // Use /xllog to open the log window in-game
-        // Example Output: 00:57:54.959 | INF | [SamplePlugin] ===A cool log message from Sample Plugin===
+        // Example Output: 00:57:54.959 | INF | [ArmouryX] ===A cool log message from Sample Plugin===
         Log.Information($"===A cool log message from {PluginInterface.Manifest.Name}===");
     }
 
@@ -73,6 +77,7 @@ public sealed class Plugin : IDalamudPlugin
         MainWindow.Dispose();
 
         CommandManager.RemoveHandler(CommandName);
+        ECommonsMain.Dispose();
     }
 
     private void OnCommand(string command, string args)

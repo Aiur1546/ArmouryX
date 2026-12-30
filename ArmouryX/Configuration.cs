@@ -1,7 +1,7 @@
 ﻿using Dalamud.Configuration;
 using System;
 
-namespace SamplePlugin;
+namespace ArmouryX;
 
 [Serializable]
 public class Configuration : IPluginConfiguration
@@ -14,6 +14,6 @@ public class Configuration : IPluginConfiguration
     // The below exists just to make saving less cumbersome
     public void Save()
     {
-        Plugin.PluginInterface.SavePluginConfig(this);
+        global::ArmouryX.ArmouryX.PluginInterface.SavePluginConfig(this);
     }
 }

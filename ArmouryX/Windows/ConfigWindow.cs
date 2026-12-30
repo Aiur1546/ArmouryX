@@ -3,7 +3,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 
-namespace SamplePlugin.Windows;
+namespace ArmouryX.Windows;
 
 public class ConfigWindow : Window, IDisposable
 {
@@ -12,12 +12,12 @@ public class ConfigWindow : Window, IDisposable
     // We give this window a constant ID using ###.
     // This allows for labels to be dynamic, like "{FPS Counter}fps###XYZ counter window",
     // and the window ID will always be "###XYZ counter window" for ImGui
-    public ConfigWindow(Plugin plugin) : base("A Wonderful Configuration Window###With a constant ID")
+    public ConfigWindow(ArmouryX plugin) : base("ArmouryX Settings###ArmouryXSettings")
     {
         Flags = ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar |
                 ImGuiWindowFlags.NoScrollWithMouse;
 
-        Size = new Vector2(232, 90);
+        Size = new Vector2(360, 180);
         SizeCondition = ImGuiCond.Always;
 
         configuration = plugin.Configuration;
@@ -40,6 +40,10 @@ public class ConfigWindow : Window, IDisposable
 
     public override void Draw()
     {
+        DrawPluginVersion("Penumbra");
+        DrawPluginVersion("Glamourer");
+        ImGui.Separator();
+
         // Can't ref a property, so use a local copy
         var configValue = configuration.SomePropertyToBeSavedAndWithADefault;
         if (ImGui.Checkbox("Random Config Bool", ref configValue))
@@ -55,5 +59,16 @@ public class ConfigWindow : Window, IDisposable
             configuration.IsConfigWindowMovable = movable;
             configuration.Save();
         }
+    }
+
+    private static void DrawPluginVersion(string internalName)
+    {
+        ImGui.AlignTextToFramePadding();
+        ImGui.Text($"{internalName} version:");
+        ImGui.SameLine(140 * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale);
+
+        var installedPlugin = global::ArmouryX.ArmouryX.PluginInterface.InstalledPlugins
+            .FirstOrDefault(plugin => string.Equals(plugin.InternalName, internalName, StringComparison.OrdinalIgnoreCase));
+        ImGui.Text(installedPlugin?.Version.ToString() ?? "Not installed");
     }
 }

@@ -3,14 +3,29 @@
   <PropertyGroup>
     <Version>0.0.0.1</Version>
     <!-- Manifest fields (see https://github.com/goatcorp/DalamudPackager/blob/827d88dc/DalamudPackager/DalamudPackager.cs#L420) -->
-    <Author>your name here</Author>
-    <Name>Sample Plugin</Name>
+    <Author>Aiur1433</Author>
+    <Name>ArmouryX</Name>
     <Punchline>A short one-liner that shows up in /xlplugins.</Punchline>
     <Description>A brief overview of what your plugin does, highlighting its key features.
 This is shown when the user expands the plugin entry in /xlplugins.</Description>
-    <RepoUrl>https://github.com/goatcorp/SamplePlugin</RepoUrl>
-    <Tags>sample;plugin;goats</Tags>
+    <RepoUrl>https://github.com/Aiur1546/ArmouryX</RepoUrl>
+    <Tags>Glamourer;Penumbra;tags;photos</Tags>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="ECommons">
+      <HintPath>..\lib\ECommons\ECommons\bin\Debug\ECommons.dll</HintPath>
+    </Reference>
+    <Reference Include="Penumbra.Api">
+      <HintPath>..\lib\Penumbra.Api\bin\Debug\Penumbra.Api.dll</HintPath>
+    </Reference>
+    <Reference Include="Glamourer.Api">
+      <HintPath>..\lib\Glamourer.Api\bin\Debug\Glamourer.Api.dll</HintPath>
+    </Reference>
+    <Reference Include="Luna">
+      <HintPath>..\lib\Luna\Luna\bin\Debug\Luna.dll</HintPath>
+    </Reference>
+  </ItemGroup>
 
   <ItemGroup>
     <Content Include="..\Data\goat.png">
