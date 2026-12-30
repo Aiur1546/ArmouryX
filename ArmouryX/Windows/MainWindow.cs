@@ -33,7 +33,10 @@ public class MainWindow : Window, IDisposable
         designPage = new DesignPage(plugin);
     }
 
-    public void Dispose() { }
+    public void Dispose()
+    {
+        designPage.Dispose();
+    }
 
     public override void Draw()
     {

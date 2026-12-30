@@ -1,5 +1,6 @@
 ﻿using Dalamud.Configuration;
 using System;
+using System.Collections.Generic;
 
 namespace ArmouryX;
 
@@ -10,6 +11,7 @@ public class Configuration : IPluginConfiguration
 
     public bool IsConfigWindowMovable { get; set; } = true;
     public bool SomePropertyToBeSavedAndWithADefault { get; set; } = true;
+    public Dictionary<Guid, string> DesignCovers { get; set; } = new();
 
     // The below exists just to make saving less cumbersome
     public void Save()
