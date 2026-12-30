@@ -1,0 +1,12 @@
+[submodule "lib/ECommons"]
+	path = lib/ECommons
+	url = https://github.com/NightmareXIV/ECommons.git
+[submodule "lib/Penumbra.Api"]
+	path = lib/Penumbra.Api
+	url = https://github.com/Ottermandias/Penumbra.Api.git
+[submodule "lib/Glamourer.Api"]
+	path = lib/Glamourer.Api
+	url = https://github.com/Ottermandias/Glamourer.Api.git
+[submodule "lib/Luna"]
+	path = lib/Luna
+	url = https://github.com/Ottermandias/Luna.git
