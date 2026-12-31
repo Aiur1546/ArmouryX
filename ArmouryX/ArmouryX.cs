@@ -5,8 +5,10 @@ using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 using ECommons;
 using ECommons.EzIpcManager;
+using Lumina.Excel.Sheets;
 using ArmouryX.IPC;
 using ArmouryX.Windows;
+using ECommons.ExcelServices;
 
 namespace ArmouryX;
 
@@ -26,6 +28,7 @@ public sealed class ArmouryX : IDalamudPlugin
     public Configuration Configuration { get; init; }
     public PenumbraIpc Penumbra { get; }
     public GlamourerIpc Glamourer { get; }
+    public Dictionary<string, Gear> Gears { get; }
 
     public readonly WindowSystem WindowSystem = new("ArmouryX");
     private ConfigWindow ConfigWindow { get; init; }
@@ -34,12 +37,22 @@ public sealed class ArmouryX : IDalamudPlugin
     public ArmouryX()
     {
         ECommonsMain.Init(PluginInterface, this);
+        
         Penumbra = new PenumbraIpc();
         Glamourer = new GlamourerIpc();
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
 
         ConfigWindow = new ConfigWindow(this);
         MainWindow = new MainWindow(this);
+
+        var itemSheet = DataManager.GetExcelSheet<Item>()
+            ?? throw new InvalidOperationException("The Item Excel sheet is unavailable.");
+        var gears = new Dictionary<string, Gear>();
+        itemSheet
+            .Where(item => item.Name.ToString().Trim()!="")
+            .Where(item => item.EquipSlotCategory.RowId != 0)
+            .Each(item => gears.Add(item.Name.ToString(), new Gear(Gear.SlotOf(item.EquipSlotCategory.RowId), item.Name.ToString(), item.Icon)));
+        Gears = gears;
 
         WindowSystem.AddWindow(ConfigWindow);
         WindowSystem.AddWindow(MainWindow);

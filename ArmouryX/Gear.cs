@@ -1,0 +1,17 @@
+using ECommons.ExcelServices;
+using Lumina.Excel.Sheets;
+
+namespace ArmouryX;
+
+public sealed record Gear(EquipSlotCategoryEnum SlotId, string Name, uint Icon)
+{
+    public static EquipSlotCategoryEnum SlotOf(uint category)
+    {
+        return category switch
+        {
+            15 or 16 or 19 or 20 or 21 or 22 or 23 => EquipSlotCategoryEnum.Body,
+            18 => EquipSlotCategoryEnum.Legs,
+            _ => Enum.Parse<EquipSlotCategoryEnum>(category.ToString())
+        };
+    }
+}

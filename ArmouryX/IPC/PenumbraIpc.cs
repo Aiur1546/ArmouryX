@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ECommons.EzIpcManager;
+using Penumbra.Api.Wrappers;
 
 namespace ArmouryX.IPC;
 
@@ -14,6 +15,12 @@ public sealed class PenumbraIpc
 
     [EzIPC("Penumbra.GetModList", applyPrefix: false)]
     private Func<Dictionary<string, string>> getModList = null!;
+
+    [EzIPC("Penumbra.GetModListAdapter", applyPrefix: false)]
+    private Func<IDisposable> getModListAdapter = null!;
+
+    [EzIPC("Penumbra.GetChangedItemAdapterList", applyPrefix: false)]
+    private Func<IReadOnlyList<(string ModDirectory, IReadOnlyDictionary<string, object?> ChangedItems)>> getChangedItemAdapterList = null!;
 
     [EzIPC("Penumbra.GetCollectionForObject.V5", applyPrefix: false)]
     private Func<int, (bool ObjectValid, bool IndividualSet, (Guid Id, string Name) EffectiveCollection)> getCollectionForObject = null!;
@@ -41,6 +48,18 @@ public sealed class PenumbraIpc
     {
         EnsureAvailable();
         return getModList();
+    }
+
+    public ModManagerWrapperOld GetModListAdapterOld()
+    {
+        EnsureAvailable();
+        return new ModManagerWrapperOld(getModListAdapter());
+    }
+
+    public IReadOnlyList<(string ModDirectory, IReadOnlyDictionary<string, object?> ChangedItems)> GetChangedItemAdapterList()
+    {
+        EnsureAvailable();
+        return getChangedItemAdapterList();
     }
 
     public (bool ObjectValid, bool IndividualSet, (Guid Id, string Name) EffectiveCollection) GetCollectionForObject(int objectIndex)
