@@ -13,6 +13,8 @@ public class Configuration : IPluginConfiguration
     public bool IsConfigWindowMovable { get; set; } = true;
     public bool ReadTemporaryModSettings { get; set; }
     public Dictionary<string, TryOnModInfo> TryOnMods { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<string> DesignGroupWhitelist { get; set; } = [];
+    public List<HiddenModInfo> HiddenMods { get; set; } = [];
     public Dictionary<Guid, string> DesignCovers { get; set; } = new();
     public Dictionary<string, string> SimpleCovers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, Dictionary<string, string>> SimpleCoversByEquipment { get; set; } = new(StringComparer.OrdinalIgnoreCase);

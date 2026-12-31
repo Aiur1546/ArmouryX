@@ -54,6 +54,11 @@ public sealed partial class EquipmentPage
         for (var index = 0; index < modList.Count; index++)
         {
             using var mod = modList[index];
+            if (plugin.Configuration.HiddenMods.Any(hidden =>
+                    hidden.SlotId == slotId &&
+                    string.Equals(hidden.ModDirectory, mod.Identifier, StringComparison.OrdinalIgnoreCase)))
+                continue;
+
             if (!changedItems.TryGetValue(mod.Name, out var items))
                 continue;
 
@@ -234,6 +239,13 @@ public sealed partial class EquipmentPage
                 : $"Could not open {mod.Name} in Penumbra: {result}");
         }
 
+        ImGui.SameLine();
+        if (IconButton.Draw("ArmouryX.Data.Hide.png", $"##HideMod{slotName}", "Hide this mod card"))
+        {
+            HideMod(mod);
+            return;
+        }
+
         DrawModSettings(mod);
 
         ImGui.Separator();
@@ -245,6 +257,28 @@ public sealed partial class EquipmentPage
             return false;
 
         return plugin.Gears.TryGetValue(name, out var gear) && gear.SlotId == category;
+    }
+
+    private void HideMod(GearMod mod)
+    {
+        if (!plugin.Configuration.HiddenMods.Any(hidden =>
+                hidden.SlotId == slotId &&
+                string.Equals(hidden.ModDirectory, mod.Directory, StringComparison.OrdinalIgnoreCase)))
+        {
+            plugin.Configuration.HiddenMods.Add(new HiddenModInfo
+            {
+                ModDirectory = mod.Directory,
+                ModName = mod.Name,
+                SlotId = slotId,
+                SlotName = slotName
+            });
+            plugin.Configuration.Save();
+        }
+
+        mods?.RemoveAll(item =>
+            string.Equals(item.Directory, mod.Directory, StringComparison.OrdinalIgnoreCase));
+        selectedModDirectory = null;
+        modSettings.Remove(mod.Directory);
     }
 
     private sealed record GearMod(

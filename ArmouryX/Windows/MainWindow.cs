@@ -22,7 +22,8 @@ public class MainWindow : Window, IDisposable
         Neck,
         Wrists,
         Fingers,
-        Design
+        Design,
+        HiddenMods
     }
 
     private static readonly (Page Page, string Label, EquipSlotCategoryEnum Slot)[] EquipmentPageDefinitions =
@@ -41,6 +42,7 @@ public class MainWindow : Window, IDisposable
     private readonly ArmouryX plugin;
     private readonly HomePage homePage;
     private readonly DesignPage designPage;
+    private readonly HiddenModsPage hiddenModsPage;
     private readonly Dictionary<Page, EquipmentPage> equipmentPages;
     private bool sidebarCollapsed;
     private Page currentPage;
@@ -60,6 +62,7 @@ public class MainWindow : Window, IDisposable
         equipmentPages = EquipmentPageDefinitions.ToDictionary(
             definition => definition.Page,
             definition => new EquipmentPage(plugin, definition.Label, definition.Slot));
+        hiddenModsPage = new HiddenModsPage(plugin, RefreshEquipmentPage);
     }
 
     public override void PreDraw()
@@ -81,7 +84,7 @@ public class MainWindow : Window, IDisposable
     {
         homePage.RefreshPluginAvailability();
         var canNavigateToOtherPages = homePage.CanNavigateToOtherPages;
-        if (!canNavigateToOtherPages)
+        if (!canNavigateToOtherPages && currentPage != Page.HiddenMods)
             currentPage = Page.Home;
 
         var scale = ImGuiHelpers.GlobalScale;
@@ -128,6 +131,13 @@ public class MainWindow : Window, IDisposable
                         equipmentPage.Load();
                 }
                 ImGui.EndDisabled();
+
+                DrawSidebarButton(
+                    Page.HiddenMods,
+                    "Hidden",
+                    "V",
+                    plugin.Configuration.HiddenMods.Count,
+                    "ArmouryX.Data.Hide.png");
             }
         }
 
@@ -143,6 +153,9 @@ public class MainWindow : Window, IDisposable
                 break;
             case Page.Design:
                 designPage.Draw();
+                break;
+            case Page.HiddenMods:
+                hiddenModsPage.Draw();
                 break;
             default:
                 if (equipmentPages.TryGetValue(currentPage, out var equipmentPage))
@@ -230,5 +243,19 @@ public class MainWindow : Window, IDisposable
             textPosition,
             ImGui.GetColorU32(ImGuiCol.Text),
             countLabel);
+    }
+
+    private void RefreshEquipmentPage(EquipSlotCategoryEnum slotId)
+    {
+        foreach (var definition in EquipmentPageDefinitions)
+        {
+            if (definition.Slot != slotId)
+                continue;
+
+            equipmentPages[definition.Page].Load();
+            return;
+        }
+
+        ArmouryX.Log.Debug($"Could not find an equipment page for hidden slot {slotId}.");
     }
 }

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
+using ArmouryX.Data;
 using Dalamud.Bindings.ImGui;
 
 namespace ArmouryX.Windows;
@@ -12,6 +13,9 @@ public sealed class HomePage
     private bool penumbraAvailable;
     private bool glamourerAvailable;
     private bool? lastLoggedNavigationAvailability;
+    private bool designGroupsLoaded;
+    private List<string> designGroups = [];
+    private string? designGroupLoadError;
 
     public HomePage(ArmouryX plugin)
     {
@@ -55,6 +59,9 @@ public sealed class HomePage
         }
 
         ImGui.Separator();
+        DrawDesignGroupWhitelist();
+
+        ImGui.Separator();
         DrawCoverManagement(
             "Design covers",
             GetCoverDirectory("design-covers"),
@@ -67,6 +74,75 @@ public sealed class HomePage
             GetCoverDirectory("Simple-covers"),
             CleanModCovers,
             ClearModCovers);
+    }
+
+    private void DrawDesignGroupWhitelist()
+    {
+        if (!ImGui.CollapsingHeader("Design group whitelist"))
+            return;
+
+        ImGui.TextWrapped("Select groups to show in Design. Selecting a parent group includes its subgroups; an empty whitelist shows all designs.");
+
+        if (!designGroupsLoaded)
+            RefreshDesignGroups();
+
+        if (ImGui.Button("Refresh design groups"))
+            RefreshDesignGroups();
+
+        if (designGroupLoadError != null)
+        {
+            ImGui.TextUnformatted(designGroupLoadError);
+            return;
+        }
+
+        if (designGroups.Count == 0)
+        {
+            ImGui.TextUnformatted("No design groups found.");
+            return;
+        }
+
+        foreach (var group in designGroups)
+        {
+            var isWhitelisted = configuration.DesignGroupWhitelist.Contains(
+                group,
+                StringComparer.OrdinalIgnoreCase);
+            if (!ImGui.Checkbox($"{group}##DesignGroup:{group}", ref isWhitelisted))
+                continue;
+
+            if (isWhitelisted)
+                configuration.DesignGroupWhitelist.Add(group);
+            else
+                configuration.DesignGroupWhitelist.RemoveAll(
+                    entry => string.Equals(entry, group, StringComparison.OrdinalIgnoreCase));
+
+            configuration.Save();
+        }
+    }
+
+    private void RefreshDesignGroups()
+    {
+        designGroupsLoaded = true;
+        designGroupLoadError = null;
+        designGroups = [];
+
+        if (!plugin.Glamourer.IsAvailable)
+        {
+            designGroupLoadError = "Glamourer IPC is unavailable.";
+            return;
+        }
+
+        if (!plugin.Glamourer.TryGetDesignListExtended(out var designs) || designs == null)
+        {
+            designGroupLoadError = "Could not load design groups from Glamourer.";
+            ArmouryX.Log.Debug(designGroupLoadError);
+            return;
+        }
+
+        designGroups = designs.Values
+            .SelectMany(design => DesignGroupPath.GetAncestors(design.FullPath))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(group => group, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     private void DrawCoverManagement(

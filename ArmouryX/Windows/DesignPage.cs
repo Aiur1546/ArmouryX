@@ -2,6 +2,7 @@ using System.IO;
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
+using ArmouryX.Data;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Textures.TextureWraps;
 using Glamourer.Api.Enums;
@@ -54,8 +55,13 @@ public sealed class DesignPage
         }
 
         var applicableDesigns = new Dictionary<Guid, (string DisplayName, string FullPath, uint DisplayColor, bool ShownInQdb)>();
+        var allowedGroups = plugin.Configuration.DesignGroupWhitelist.ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var (designId, design) in allDesigns)
         {
+            if (allowedGroups.Count > 0 &&
+                !DesignGroupPath.GetAncestors(design.FullPath).Any(allowedGroups.Contains))
+                continue;
+
             if (!plugin.Glamourer.TryGetDesignJObject(designId, out var designData) || designData == null)
             {
                 loadError = $"Could not read design data for '{design.DisplayName}' from Glamourer.";
