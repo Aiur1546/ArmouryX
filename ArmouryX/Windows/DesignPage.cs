@@ -3,17 +3,15 @@ using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.ImGuiFileDialog;
-using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Glamourer.Api.Enums;
+using Newtonsoft.Json.Linq;
 
 namespace ArmouryX.Windows;
 
 public sealed class DesignPage
 {
     private readonly ArmouryX plugin;
-    private readonly FileDialogManager fileDialogManager = new();
     private Dictionary<Guid, (string DisplayName, string FullPath, uint DisplayColor, bool ShownInQdb)>? designs;
     private string? loadError;
     private string? applyStatus;
@@ -29,12 +27,10 @@ public sealed class DesignPage
     public DesignPage(ArmouryX plugin)
     {
         this.plugin = plugin;
-        global::ArmouryX.ArmouryX.PluginInterface.UiBuilder.Draw += fileDialogManager.Draw;
     }
 
     public void Dispose()
     {
-        global::ArmouryX.ArmouryX.PluginInterface.UiBuilder.Draw -= fileDialogManager.Draw;
         captureCancellation?.Cancel();
         captureCancellation?.Dispose();
     }
@@ -53,8 +49,26 @@ public sealed class DesignPage
             return;
         }
 
-        if (!plugin.Glamourer.TryGetDesignListExtended(out designs))
+        if (!plugin.Glamourer.TryGetDesignListExtended(out var allDesigns) || allDesigns == null)
+        {
             loadError = "Glamourer design list IPC is unavailable.";
+            return;
+        }
+
+        var applicableDesigns = new Dictionary<Guid, (string DisplayName, string FullPath, uint DisplayColor, bool ShownInQdb)>();
+        foreach (var (designId, design) in allDesigns)
+        {
+            if (!plugin.Glamourer.TryGetDesignJObject(designId, out var designData) || designData == null)
+            {
+                loadError = $"Could not read design data for '{design.DisplayName}' from Glamourer.";
+                return;
+            }
+
+            if (HasGearOrAccessoryApplication(designData))
+                applicableDesigns.Add(designId, design);
+        }
+
+        designs = applicableDesigns;
     }
 
     public void Draw()
@@ -101,6 +115,26 @@ public sealed class DesignPage
             if ((index + 1) % columnCount != 0 && index + 1 < visibleDesigns.Count)
                 ImGui.SameLine();
         }
+    }
+
+    private static bool HasGearOrAccessoryApplication(JObject designData)
+    {
+        var equipment = designData["Equipment"] as JObject;
+        if (equipment?.Properties().Any(property =>
+                property.Value is JObject slot &&
+                slot["ItemId"] != null &&
+                (slot["Apply"]?.Value<bool?>() == true ||
+                 slot["ApplyStain"]?.Value<bool?>() == true ||
+                 slot["ApplyCrest"]?.Value<bool?>() == true)) == true)
+        {
+            return true;
+        }
+
+        var bonusItems = designData["Bonus"] as JObject;
+        return bonusItems?.Properties().Any(property =>
+            property.Value is JObject slot &&
+            slot["BonusId"] != null &&
+            slot["Apply"]?.Value<bool?>() == true) == true;
     }
 
     private void DrawDesignCard(Guid designId, string name, float width)
@@ -181,14 +215,6 @@ public sealed class DesignPage
         ImGui.TextUnformatted($"0x{design.DisplayColor:X8}");
         ImGui.Spacing();
 
-        if (ImGui.Button(plugin.Configuration.DesignCovers.ContainsKey(selectedDesignId.Value)
-                ? "Change cover"
-                : "Add cover"))
-        {
-            OpenCoverPicker(selectedDesignId.Value);
-        }
-
-        ImGui.SameLine();
         if (ImGui.Button("Capture cover") && captureTask == null)
             BeginCoverCapture(selectedDesignId.Value);
 
@@ -242,52 +268,6 @@ public sealed class DesignPage
         };
     }
 
-    private void OpenCoverPicker(Guid designId)
-    {
-        fileDialogManager.OpenFileDialog(
-            "Choose a design cover",
-            "Image files{.png,.jpg,.jpeg}",
-            (success, path) =>
-            {
-                if (!success || string.IsNullOrWhiteSpace(path))
-                    return;
-
-                SaveDesignCover(designId, path);
-            });
-    }
-
-    private void SaveDesignCover(Guid designId, string sourcePath)
-    {
-        var extension = Path.GetExtension(sourcePath);
-        if (!extension.Equals(".png", StringComparison.OrdinalIgnoreCase) &&
-            !extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) &&
-            !extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
-        {
-            applyStatus = "Choose a PNG or JPEG image.";
-            return;
-        }
-
-        try
-        {
-            var destinationPath = GetCoverPath(designId, extension);
-            File.Copy(sourcePath, destinationPath);
-            SetCoverPath(designId, destinationPath);
-            coverStatus = "Cover saved.";
-        }
-        catch (IOException exception)
-        {
-            coverStatus = $"Could not save cover: {exception.Message}";
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            coverStatus = $"Could not save cover: {exception.Message}";
-        }
-        catch (ArgumentException exception)
-        {
-            coverStatus = $"Could not save cover: {exception.Message}";
-        }
-    }
-
     private void BeginCoverCapture(Guid designId)
     {
         if (captureTask != null)
@@ -300,54 +280,8 @@ public sealed class DesignPage
     }
 
     private async Task<byte[]> CaptureCoverAsync(uint viewportId, CancellationToken cancellationToken)
-    {
-        var pngEncoder = global::ArmouryX.ArmouryX.TextureReadbackProvider
-            .GetSupportedImageEncoderInfos()
-            .FirstOrDefault(encoder => encoder.MimeTypes.Any(mime => mime.Equals("image/png", StringComparison.OrdinalIgnoreCase)));
-        if (pngEncoder == null)
-            throw new InvalidOperationException("No PNG encoder is available.");
-
-        var (uv0, uv1) = GetCenteredCaptureUvs();
-        var viewportArgs = new ImGuiViewportTextureArgs
-        {
-            ViewportId = viewportId,
-            AutoUpdate = false,
-            TakeBeforeImGuiRender = true,
-            KeepTransparency = false,
-            Uv0 = uv0,
-            Uv1 = uv1
-        };
-
-        using var frame = await global::ArmouryX.ArmouryX.TextureProvider
-            .CreateFromImGuiViewportAsync(viewportArgs, "ArmouryX design cover", cancellationToken)
+        => await CoverCapture.CaptureAsync(viewportId, 405, 720, "ArmouryX design cover", cancellationToken)
             .ConfigureAwait(false);
-
-        using var resizedFrame = await global::ArmouryX.ArmouryX.TextureProvider
-            .CreateFromExistingTextureAsync(
-                frame,
-                new TextureModificationArgs
-                {
-                    Uv0 = Vector2.Zero,
-                    Uv1 = Vector2.One,
-                    MakeOpaque = true,
-                    NewWidth = 405,
-                    NewHeight = 720
-                },
-                true,
-                "ArmouryX resized design cover",
-                cancellationToken)
-            .ConfigureAwait(false);
-
-        using var buffer = new MemoryStream();
-        await global::ArmouryX.ArmouryX.TextureReadbackProvider
-            .SaveToStreamAsync(resizedFrame, pngEncoder.ContainerGuid, buffer, null, true, true, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (buffer.Length == 0)
-            throw new InvalidDataException("The captured image is empty.");
-
-        return buffer.ToArray();
-    }
 
     private void ProcessCoverCapture()
     {
@@ -415,18 +349,6 @@ public sealed class DesignPage
         } while (File.Exists(destinationPath));
 
         return destinationPath;
-    }
-
-    private static (Vector2 Uv0, Vector2 Uv1) GetCenteredCaptureUvs()
-    {
-        var viewportSize = ImGui.GetMainViewport().Size * ImGui.GetIO().DisplayFramebufferScale;
-        if (viewportSize.X <= 0f || viewportSize.Y <= 0f)
-            throw new InvalidOperationException("The game viewport has no drawable area.");
-
-        var scale = Math.Min(1f, Math.Min(viewportSize.X / 810f, viewportSize.Y / 1440f));
-        var cropSize = new Vector2(810f, 1440f) * scale;
-        var topLeft = (viewportSize - cropSize) * 0.5f;
-        return (topLeft / viewportSize, (topLeft + cropSize) / viewportSize);
     }
 
     private void SetCoverPath(Guid designId, string path)

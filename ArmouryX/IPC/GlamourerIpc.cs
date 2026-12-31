@@ -20,6 +20,9 @@ public sealed class GlamourerIpc
     [EzIPC("Glamourer.GetDesignListExtended", applyPrefix: false)]
     private Func<Dictionary<Guid, (string DisplayName, string FullPath, uint DisplayColor, bool ShownInQdb)>> getDesignListExtended = null!;
 
+    [EzIPC("Glamourer.GetDesignJObject", applyPrefix: false)]
+    private Func<Guid, JObject?> getDesignJObject = null!;
+
     [EzIPC("Glamourer.GetState", applyPrefix: false)]
     private Func<int, uint, (int ErrorCode, JObject? State)> getState = null!;
 
@@ -53,6 +56,12 @@ public sealed class GlamourerIpc
     {
         EnsureAvailable();
         return getDesignListExtended.TryInvoke(out designs);
+    }
+
+    public bool TryGetDesignJObject(Guid designId, out JObject? design)
+    {
+        EnsureAvailable();
+        return getDesignJObject.TryInvoke(designId, out design);
     }
 
     public (int ErrorCode, JObject? State) GetState(int objectIndex, uint key = 0)
