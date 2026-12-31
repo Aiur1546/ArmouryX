@@ -32,7 +32,6 @@ public sealed class ArmouryX : IDalamudPlugin
     public Dictionary<string, Gear> Gears { get; }
 
     public readonly WindowSystem WindowSystem = new("ArmouryX");
-    private ConfigWindow ConfigWindow { get; init; }
     private MainWindow MainWindow { get; init; }
 
     public ArmouryX()
@@ -43,7 +42,6 @@ public sealed class ArmouryX : IDalamudPlugin
         Glamourer = new GlamourerIpc();
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
 
-        ConfigWindow = new ConfigWindow(this);
         MainWindow = new MainWindow(this);
 
         var itemSheet = DataManager.GetExcelSheet<Item>()
@@ -55,7 +53,6 @@ public sealed class ArmouryX : IDalamudPlugin
             .Each(item => gears.Add(item.Name.ToString(), new Gear(Gear.SlotOf(item.EquipSlotCategory.RowId), item.Name.ToString(), item.Icon, item.RowId)));
         Gears = gears;
 
-        WindowSystem.AddWindow(ConfigWindow);
         WindowSystem.AddWindow(MainWindow);
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
@@ -88,7 +85,6 @@ public sealed class ArmouryX : IDalamudPlugin
         
         WindowSystem.RemoveAllWindows();
 
-        ConfigWindow.Dispose();
         MainWindow.Dispose();
 
         CommandManager.RemoveHandler(CommandName);
@@ -101,6 +97,6 @@ public sealed class ArmouryX : IDalamudPlugin
         MainWindow.Toggle();
     }
     
-    public void ToggleConfigUi() => ConfigWindow.Toggle();
+    public void ToggleConfigUi() => MainWindow.Toggle();
     public void ToggleMainUi() => MainWindow.Toggle();
 }

@@ -39,6 +39,7 @@ public class MainWindow : Window, IDisposable
     ];
 
     private readonly ArmouryX plugin;
+    private readonly HomePage homePage;
     private readonly DesignPage designPage;
     private readonly Dictionary<Page, EquipmentPage> equipmentPages;
     private bool sidebarCollapsed;
@@ -47,17 +48,26 @@ public class MainWindow : Window, IDisposable
     public MainWindow(ArmouryX plugin)
         : base("ArmouryX", ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)
     {
+        this.plugin = plugin;
         SizeConstraints = new WindowSizeConstraints
         {
             MinimumSize = new Vector2(375, 330),
             MaximumSize = new Vector2(float.MaxValue, float.MaxValue)
         };
 
-        this.plugin = plugin;
+        homePage = new HomePage(plugin);
         designPage = new DesignPage(plugin);
         equipmentPages = EquipmentPageDefinitions.ToDictionary(
             definition => definition.Page,
             definition => new EquipmentPage(plugin, definition.Label, definition.Slot));
+    }
+
+    public override void PreDraw()
+    {
+        if (plugin.Configuration.IsConfigWindowMovable)
+            Flags &= ~ImGuiWindowFlags.NoMove;
+        else
+            Flags |= ImGuiWindowFlags.NoMove;
     }
 
     public void Dispose()
@@ -69,6 +79,11 @@ public class MainWindow : Window, IDisposable
 
     public override void Draw()
     {
+        homePage.RefreshPluginAvailability();
+        var canNavigateToOtherPages = homePage.CanNavigateToOtherPages;
+        if (!canNavigateToOtherPages)
+            currentPage = Page.Home;
+
         var scale = ImGuiHelpers.GlobalScale;
         var sidebarWidth = (sidebarCollapsed ? 40f : 150f) * scale;
 
@@ -83,23 +98,16 @@ public class MainWindow : Window, IDisposable
                     ImGui.SetTooltip(sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar");
 
                 DrawSidebarButton(Page.Home, "Home", "H");
+                ImGui.BeginDisabled(!canNavigateToOtherPages);
+                if (DrawSidebarButton(Page.Design, "Design", "D"))
+                    designPage.Load();
+
                 foreach (var definition in EquipmentPageDefinitions)
                 {
                     if (DrawSidebarButton(definition.Page, definition.Label, definition.Label[..1]))
                         equipmentPages[definition.Page].Load();
                 }
-
-                if (DrawSidebarButton(Page.Design, "Design", "D"))
-                    designPage.Load();
-
-                var settingsY = ImGui.GetWindowHeight() - ImGui.GetFrameHeight() - ImGui.GetStyle().WindowPadding.Y;
-                ImGui.SetCursorPosY(settingsY);
-
-                if (ImGui.Button(sidebarCollapsed ? "S##Settings" : "Settings", new Vector2(-1, 0)))
-                    plugin.ToggleConfigUi();
-
-                if (sidebarCollapsed && ImGui.IsItemHovered())
-                    ImGui.SetTooltip("Settings");
+                ImGui.EndDisabled();
             }
         }
 
@@ -111,7 +119,7 @@ public class MainWindow : Window, IDisposable
         switch (currentPage)
         {
             case Page.Home:
-                HomePage.Draw();
+                homePage.Draw();
                 break;
             case Page.Design:
                 designPage.Draw();

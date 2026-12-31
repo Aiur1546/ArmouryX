@@ -218,6 +218,24 @@ public sealed class EquipmentPage
             LoadModSettings(mod);
 
         ImGui.TextUnformatted(mod.Name);
+        if (ImGui.IsItemHovered())
+        {
+            var details = new (string Label, string Value)[]
+            {
+                ("Author", mod.Author),
+                ("Version", mod.Version),
+                ("Website", mod.Website),
+                ("Mod directory", mod.Directory),
+                ("Path", mod.Path),
+                ("Description", mod.Description)
+            };
+            ImGui.SetTooltip(string.Join(
+                "\n",
+                details
+                    .Where(detail => !string.IsNullOrWhiteSpace(detail.Value))
+                    .Select(detail => $"{detail.Label}: {detail.Value}")));
+        }
+
         DrawCoverPreview(GetModCoverPath(mod));
 
         if (ImGui.Button("Open in Penumbra"))
@@ -241,13 +259,6 @@ public sealed class EquipmentPage
             ImGui.TextWrapped(coverStatus);
 
         ImGui.Separator();
-        DrawDetail("Author", mod.Author);
-        DrawDetail("Version", mod.Version);
-        DrawDetail("Website", mod.Website);
-        DrawDetail("Mod directory", mod.Directory);
-        DrawDetail("Path", mod.Path);
-        DrawDetail("Description", mod.Description);
-
     }
 
     private void TryOnMod(GearMod mod, string itemName)
@@ -678,16 +689,6 @@ public sealed class EquipmentPage
             .FirstOrDefault();
         coverPathCache[mod.Directory] = coverPath;
         return coverPath ?? mod.ImagePath;
-    }
-
-    private static void DrawDetail(string label, string value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return;
-
-        ImGui.Spacing();
-        ImGui.TextUnformatted(label);
-        ImGui.TextWrapped(value);
     }
 
     private static bool DrawCoverImage(string? imagePath, Vector2 imageMin, Vector2 imageMax)

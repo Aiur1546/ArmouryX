@@ -208,16 +208,25 @@ public sealed class DesignPage
         }
 
         ImGui.TextUnformatted(design.DisplayName);
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip(
+                $"Full Selector Path: {design.FullPath}\n" +
+                $"Design ID: {selectedDesignId.Value}\n" +
+                $"Shown in Quick Design Bar: {(design.ShownInQdb ? "Yes" : "No")}\n" +
+                $"Display Color: 0x{design.DisplayColor:X8}");
+        }
+
         DrawCoverPreview(selectedDesignId.Value);
 
-        if (ImGui.Button("Capture cover") && captureTask == null)
-            BeginCoverCapture(selectedDesignId.Value);
-
-        ImGui.Spacing();
         if (ImGui.Button("Apply to self"))
             ApplyDesignToSelf(selectedDesignId.Value);
 
-        ImGui.Spacing();
+        ImGui.SameLine();
+        if (ImGui.Button("Capture cover") && captureTask == null)
+            BeginCoverCapture(selectedDesignId.Value);
+
+        ImGui.SameLine();
         if (ImGui.Button("Open in Glamourer"))
         {
             if (!plugin.Glamourer.IsAvailable)
@@ -256,22 +265,6 @@ public sealed class DesignPage
         }
 
         ImGui.Separator();
-
-        ImGui.TextUnformatted("Full Selector Path");
-        ImGui.TextWrapped(design.FullPath);
-        ImGui.Spacing();
-
-        ImGui.TextUnformatted("Design ID");
-        ImGui.TextWrapped(selectedDesignId.Value.ToString());
-        ImGui.Spacing();
-
-        ImGui.TextUnformatted("Shown in Quick Design Bar");
-        ImGui.TextUnformatted(design.ShownInQdb ? "Yes" : "No");
-        ImGui.Spacing();
-
-        ImGui.TextUnformatted("Display Color");
-        ImGui.TextUnformatted($"0x{design.DisplayColor:X8}");
-        ImGui.Spacing();
     }
 
     private void ApplyDesignToSelf(Guid designId)
