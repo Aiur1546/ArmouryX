@@ -21,7 +21,7 @@ public sealed class ArmouryX : IDalamudPlugin
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
-    private const string CommandName = "/pmycommand";
+    private const string CommandName = "/pax";
 
     public Configuration Configuration { get; init; }
     public PenumbraIpc Penumbra { get; }
