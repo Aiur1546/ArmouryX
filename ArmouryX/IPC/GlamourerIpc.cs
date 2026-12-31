@@ -23,8 +23,14 @@ public sealed class GlamourerIpc
     [EzIPC("Glamourer.GetDesignJObject", applyPrefix: false)]
     private Func<Guid, JObject?> getDesignJObject = null!;
 
+    [EzIPC("Glamourer.OpenDesign", applyPrefix: false)]
+    private Action<Guid> openDesign = null!;
+
     [EzIPC("Glamourer.GetState", applyPrefix: false)]
     private Func<int, uint, (int ErrorCode, JObject? State)> getState = null!;
+
+    [EzIPC("Glamourer.SetItem.V3", applyPrefix: false)]
+    private Func<int, byte, ulong, IReadOnlyList<byte>, uint, ulong, int> setItem = null!;
 
     [EzIPC("Glamourer.ApplyDesign", applyPrefix: false)]
     private Func<Guid, int, uint, ulong, int> applyDesign = null!;
@@ -64,10 +70,36 @@ public sealed class GlamourerIpc
         return getDesignJObject.TryInvoke(designId, out design);
     }
 
+    public void OpenDesign(Guid designId)
+    {
+        EnsureAvailable();
+        openDesign(designId);
+    }
+
     public (int ErrorCode, JObject? State) GetState(int objectIndex, uint key = 0)
     {
         EnsureAvailable();
         return getState(objectIndex, key);
+    }
+
+    public bool TrySetItem(
+        int objectIndex,
+        ApiEquipSlot slot,
+        ulong itemId,
+        IReadOnlyList<byte> stains,
+        out GlamourerApiEc result,
+        uint key = 0,
+        ApplyFlag flags = ApplyFlag.Once)
+    {
+        EnsureAvailable();
+        if (!setItem.TryInvoke(objectIndex, (byte)slot, itemId, stains, key, (ulong)flags, out var errorCode))
+        {
+            result = GlamourerApiEc.UnknownError;
+            return false;
+        }
+
+        result = (GlamourerApiEc)errorCode;
+        return true;
     }
 
     public int ApplyDesign(Guid designId, int objectIndex, uint key = 0, ulong flags = DefaultDesignFlags)

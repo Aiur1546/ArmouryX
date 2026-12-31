@@ -8,6 +8,7 @@ using ECommons.EzIpcManager;
 using Lumina.Excel.Sheets;
 using ArmouryX.IPC;
 using ArmouryX.Windows;
+using ArmouryX.Data;
 using ECommons.ExcelServices;
 
 namespace ArmouryX;
@@ -51,7 +52,7 @@ public sealed class ArmouryX : IDalamudPlugin
         itemSheet
             .Where(item => item.Name.ToString().Trim()!="")
             .Where(item => item.EquipSlotCategory.RowId != 0)
-            .Each(item => gears.Add(item.Name.ToString(), new Gear(Gear.SlotOf(item.EquipSlotCategory.RowId), item.Name.ToString(), item.Icon)));
+            .Each(item => gears.Add(item.Name.ToString(), new Gear(Gear.SlotOf(item.EquipSlotCategory.RowId), item.Name.ToString(), item.Icon, item.RowId)));
         Gears = gears;
 
         WindowSystem.AddWindow(ConfigWindow);

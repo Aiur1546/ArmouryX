@@ -1,9 +1,9 @@
 using ECommons.ExcelServices;
 using Lumina.Excel.Sheets;
 
-namespace ArmouryX;
+namespace ArmouryX.Data;
 
-public sealed record Gear(EquipSlotCategoryEnum SlotId, string Name, uint Icon)
+public sealed record Gear(EquipSlotCategoryEnum SlotId, string Name, uint Icon, uint ItemId)
 {
     public static EquipSlotCategoryEnum SlotOf(uint category)
     {

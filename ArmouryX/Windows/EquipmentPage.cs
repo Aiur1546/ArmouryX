@@ -6,6 +6,8 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Textures.TextureWraps;
 using ECommons.ExcelServices;
 using FFXIVClientStructs.FFXIV.Client.Game.Network;
+using Glamourer.Api.Enums;
+using Penumbra.Api.Enums;
 
 namespace ArmouryX.Windows;
 
@@ -18,12 +20,15 @@ public sealed class EquipmentPage
     private readonly string slotName;
     private readonly EquipSlotCategoryEnum slotId;
     private readonly Dictionary<string, string?> coverPathCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ModSettingsState> modSettings = new(StringComparer.OrdinalIgnoreCase);
     private List<GearMod>? mods;
     private string? loadError;
     private string? selectedModDirectory;
     private string? openModStatus;
+    private string? tryOnStatus;
     private string? coverStatus;
     private string? coverStatusModDirectory;
+    private bool? loadedTemporarySettingsOption;
     private CaptureRequest? captureRequest;
     private CancellationTokenSource? captureCancellation;
     private Task<byte[]>? captureTask;
@@ -41,7 +46,9 @@ public sealed class EquipmentPage
         loadError = null;
         selectedModDirectory = null;
         openModStatus = null;
+        tryOnStatus = null;
         coverPathCache.Clear();
+        modSettings.Clear();
 
         if (!plugin.Penumbra.IsAvailable)
         {
@@ -193,6 +200,8 @@ public sealed class EquipmentPage
         {
             selectedModDirectory = mod.Directory;
             openModStatus = null;
+            tryOnStatus = null;
+            LoadModSettings(mod);
         }
     }
 
@@ -205,16 +214,11 @@ public sealed class EquipmentPage
             return;
         }
 
+        if (loadedTemporarySettingsOption != plugin.Configuration.ReadTemporaryModSettings)
+            LoadModSettings(mod);
+
         ImGui.TextUnformatted(mod.Name);
         DrawCoverPreview(GetModCoverPath(mod));
-
-        ImGui.Separator();
-        DrawDetail("Author", mod.Author);
-        DrawDetail("Version", mod.Version);
-        DrawDetail("Website", mod.Website);
-        DrawDetail("Mod directory", mod.Directory);
-        DrawDetail("Path", mod.Path);
-        DrawDetail("Description", mod.Description);
 
         if (ImGui.Button("Open in Penumbra"))
         {
@@ -228,15 +232,300 @@ public sealed class EquipmentPage
         if (ImGui.Button(captureTask == null ? "Capture screenshot" : "Capturing...") && captureTask == null)
             BeginCoverCapture(mod, mod.SlotItems[0]);
 
+        DrawModSettings(mod);
+
         if (openModStatus != null)
             ImGui.TextWrapped(openModStatus);
 
-        ImGui.TextUnformatted($"{slotName} equipment changes (s:1)");
-        foreach (var item in mod.SlotItems)
-            ImGui.TextWrapped(item);
-
         if (coverStatus != null && coverStatusModDirectory == mod.Directory)
             ImGui.TextWrapped(coverStatus);
+
+        ImGui.Separator();
+        DrawDetail("Author", mod.Author);
+        DrawDetail("Version", mod.Version);
+        DrawDetail("Website", mod.Website);
+        DrawDetail("Mod directory", mod.Directory);
+        DrawDetail("Path", mod.Path);
+        DrawDetail("Description", mod.Description);
+
+    }
+
+    private void TryOnMod(GearMod mod, string itemName)
+    {
+        tryOnStatus = null;
+        if (!plugin.Glamourer.IsAvailable)
+        {
+            tryOnStatus = "Glamourer IPC is unavailable.";
+            return;
+        }
+
+        if (!plugin.Penumbra.IsAvailable)
+        {
+            tryOnStatus = "Penumbra IPC is unavailable.";
+            return;
+        }
+
+        var localPlayer = global::ArmouryX.ArmouryX.ClientState.LocalPlayer;
+        if (localPlayer == null)
+        {
+            tryOnStatus = "Your character is not currently available.";
+            return;
+        }
+
+        if (!plugin.Gears.TryGetValue(itemName, out var gear) || gear.SlotId != slotId ||
+            !TryGetApiEquipSlot(slotId, out var equipSlot))
+        {
+            tryOnStatus = $"Could not determine the equipment slot for {itemName}.";
+            return;
+        }
+
+        var (objectValid, _, collection) = plugin.Penumbra.GetCollectionForObject(localPlayer.ObjectIndex);
+        if (!objectValid)
+        {
+            tryOnStatus = "Penumbra could not determine the current collection.";
+            return;
+        }
+
+        var tryOnKey = slotId.ToString();
+        plugin.Configuration.TryOnMods.TryGetValue(tryOnKey, out var previousTryOn);
+        if (previousTryOn != null)
+        {
+            var disableResult = SetTryOnModEnabled(localPlayer.ObjectIndex, previousTryOn, false);
+            if (disableResult is not (PenumbraApiEc.Success or PenumbraApiEc.NothingChanged))
+            {
+                tryOnStatus = $"Could not disable the previous try-on mod: {disableResult}";
+                return;
+            }
+        }
+
+        ModSettingsState? settings = null;
+        if (plugin.Configuration.ReadTemporaryModSettings)
+        {
+            LoadModSettings(mod);
+            if (!modSettings.TryGetValue(mod.Directory, out settings) || settings.Error != null)
+            {
+                var restoreStatus = RestorePreviousTryOn(localPlayer.ObjectIndex, previousTryOn);
+                tryOnStatus = $"{settings?.Error ?? "Could not read the mod settings for a temporary try-on."}{restoreStatus}";
+                return;
+            }
+        }
+
+        var currentTryOn = new TryOnModInfo
+        {
+            CollectionId = collection.Id,
+            ModDirectory = mod.Directory,
+            ModName = mod.Name,
+            ItemName = itemName,
+            UsesTemporarySettings = settings != null,
+            Priority = settings?.Priority ?? 0,
+            Settings = settings?.Options.ToDictionary(
+                pair => pair.Key,
+                pair => new List<string>(pair.Value),
+                StringComparer.OrdinalIgnoreCase) ?? new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+        };
+
+        var enableResult = SetTryOnModEnabled(localPlayer.ObjectIndex, currentTryOn, true);
+        if (enableResult is not (PenumbraApiEc.Success or PenumbraApiEc.NothingChanged))
+        {
+            var restoreStatus = RestorePreviousTryOn(localPlayer.ObjectIndex, previousTryOn);
+            tryOnStatus = $"Could not enable the mod in Penumbra: {enableResult}{restoreStatus}";
+            return;
+        }
+
+        var itemApplied = plugin.Glamourer.TrySetItem(
+            localPlayer.ObjectIndex,
+            equipSlot,
+            gear.ItemId,
+            [0, 0],
+            out var applyResult);
+        if (!itemApplied || applyResult is not (GlamourerApiEc.Success or GlamourerApiEc.NothingDone))
+        {
+            var rollbackResult = SetTryOnModEnabled(localPlayer.ObjectIndex, currentTryOn, false);
+            var rollbackStatus = rollbackResult is PenumbraApiEc.Success or PenumbraApiEc.NothingChanged
+                ? string.Empty
+                : $" Could not disable the new mod: {rollbackResult}.";
+            var applyError = itemApplied
+                ? $"Glamourer could not apply {itemName}: {applyResult}."
+                : "Glamourer SetItem IPC is unavailable.";
+            tryOnStatus = $"{applyError}{rollbackStatus}{RestorePreviousTryOn(localPlayer.ObjectIndex, previousTryOn)}";
+            return;
+        }
+
+        plugin.Configuration.TryOnMods[tryOnKey] = currentTryOn;
+        plugin.Configuration.Save();
+        tryOnStatus = $"Trying on {itemName} with {mod.Name}.";
+    }
+
+    private PenumbraApiEc SetTryOnModEnabled(int objectIndex, TryOnModInfo tryOn, bool enabled)
+    {
+        if (!tryOn.UsesTemporarySettings)
+        {
+            return plugin.Penumbra.SetModEnabled(
+                tryOn.CollectionId,
+                tryOn.ModDirectory,
+                tryOn.ModName,
+                enabled);
+        }
+
+        var settings = tryOn.Settings.ToDictionary(
+            pair => pair.Key,
+            pair => (IReadOnlyList<string>)pair.Value,
+            StringComparer.OrdinalIgnoreCase);
+        return plugin.Penumbra.SetTemporaryModSettingsPlayer(
+            objectIndex,
+            tryOn.ModDirectory,
+            tryOn.ModName,
+            enabled,
+            tryOn.Priority,
+            settings,
+            "ArmouryX try-on");
+    }
+
+    private string RestorePreviousTryOn(int objectIndex, TryOnModInfo? previousTryOn)
+    {
+        if (previousTryOn == null)
+            return string.Empty;
+
+        var result = SetTryOnModEnabled(objectIndex, previousTryOn, true);
+        return result is PenumbraApiEc.Success or PenumbraApiEc.NothingChanged
+            ? " The previous try-on mod was restored."
+            : $" Could not restore the previous try-on mod: {result}.";
+    }
+
+    private static bool TryGetApiEquipSlot(EquipSlotCategoryEnum category, out ApiEquipSlot slot)
+    {
+        slot = category switch
+        {
+            EquipSlotCategoryEnum.Head => ApiEquipSlot.Head,
+            EquipSlotCategoryEnum.Body => ApiEquipSlot.Body,
+            EquipSlotCategoryEnum.Gloves => ApiEquipSlot.Hands,
+            EquipSlotCategoryEnum.Legs => ApiEquipSlot.Legs,
+            EquipSlotCategoryEnum.Feet => ApiEquipSlot.Feet,
+            EquipSlotCategoryEnum.Ears => ApiEquipSlot.Ears,
+            EquipSlotCategoryEnum.Neck => ApiEquipSlot.Neck,
+            EquipSlotCategoryEnum.Wrists => ApiEquipSlot.Wrists,
+            EquipSlotCategoryEnum.Ring => ApiEquipSlot.RFinger,
+            _ => ApiEquipSlot.Unknown
+        };
+        return slot != ApiEquipSlot.Unknown;
+    }
+
+    private void DrawModSettings(GearMod mod)
+    {
+        ImGui.TextUnformatted("Penumbra settings");
+        if (!modSettings.TryGetValue(mod.Directory, out var settings) || settings.Error != null)
+        {
+            ImGui.TextWrapped(settings?.Error ?? "Mod settings are unavailable.");
+            return;
+        }
+
+        var enabled = settings.Enabled;
+        if (ImGui.Checkbox($"Enabled##{slotName}{mod.Directory}", ref enabled))
+        {
+            var result = plugin.Penumbra.SetModEnabled(
+                settings.CollectionId,
+                mod.Directory,
+                mod.Name,
+                enabled);
+            if (result is PenumbraApiEc.Success or PenumbraApiEc.NothingChanged)
+            {
+                settings.Enabled = enabled;
+                settings.Inherited = false;
+                settings.Status = "Mod enabled state updated.";
+            }
+            else
+                settings.Status = $"Could not update enabled state: {result}";
+        }
+
+        var priority = settings.Priority;
+        if (ImGui.InputInt(
+                $"Priority##{slotName}{mod.Directory}",
+                ref priority,
+                1,
+                10,
+                flags: ImGuiInputTextFlags.CharsDecimal | ImGuiInputTextFlags.EnterReturnsTrue))
+        {
+            var result = plugin.Penumbra.SetModPriority(
+                settings.CollectionId,
+                mod.Directory,
+                mod.Name,
+                priority);
+            if (result is PenumbraApiEc.Success or PenumbraApiEc.NothingChanged)
+            {
+                settings.Priority = priority;
+                settings.Inherited = false;
+                settings.Status = "Mod priority updated.";
+            }
+            else
+            {
+                settings.Status = $"Could not update priority: {result}";
+            }
+        }
+
+        foreach (var itemName in mod.SlotItems)
+        {
+            if (ImGui.Button($"{itemName}##TryOn{slotName}{mod.Directory}{itemName}"))
+                TryOnMod(mod, itemName);
+        }
+
+        if (tryOnStatus != null)
+            ImGui.TextWrapped(tryOnStatus);
+
+        if (settings.Inherited)
+            ImGui.TextUnformatted("Current values are inherited from the parent collection.");
+
+        if (settings.Temporary)
+            ImGui.TextUnformatted("Temporary settings are being used.");
+
+        if (settings.Status != null)
+            ImGui.TextWrapped(settings.Status);
+    }
+
+    private void LoadModSettings(GearMod mod)
+    {
+        loadedTemporarySettingsOption = plugin.Configuration.ReadTemporaryModSettings;
+
+        var localPlayer = global::ArmouryX.ArmouryX.ClientState.LocalPlayer;
+        if (localPlayer == null)
+        {
+            modSettings[mod.Directory] = new ModSettingsState("Local player is unavailable; mod settings could not be loaded.");
+            return;
+        }
+
+        var (objectValid, _, effectiveCollection) =
+            plugin.Penumbra.GetCollectionForObject(localPlayer.ObjectIndex);
+        if (!objectValid)
+        {
+            modSettings[mod.Directory] = new ModSettingsState("Penumbra could not determine the current collection.");
+            return;
+        }
+
+        if (!plugin.Penumbra.TryGetCurrentModSettingsWithTemp(
+            effectiveCollection.Id,
+            mod.Directory,
+            mod.Name,
+            plugin.Configuration.ReadTemporaryModSettings,
+            out var result,
+            out var settings))
+        {
+            modSettings[mod.Directory] = new ModSettingsState("Penumbra temporary mod settings IPC is unavailable.");
+            return;
+        }
+
+        ArmouryX.Log.Information($"GetCurrentModSettings {mod.Name} in {effectiveCollection.Name}  result: {result}, settings: {settings}");
+        if (result != PenumbraApiEc.Success || settings == null)
+        {
+            modSettings[mod.Directory] = new ModSettingsState(effectiveCollection.Id, false, 0, false, [], false);
+            return;
+        }
+
+        modSettings[mod.Directory] = new ModSettingsState(
+            effectiveCollection.Id,
+            settings.Value.Enabled,
+            settings.Value.Priority,
+            settings.Value.Inherited,
+            settings.Value.Settings ?? [],
+            settings.Value.Temporary);
     }
 
     public void Dispose()
@@ -297,7 +586,7 @@ public sealed class EquipmentPage
             string destinationPath;
             do
             {
-                var fileName = $"{DateTime.Now.ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture)}{Random.Shared.Next(10000):D4}.png";
+                var fileName = $"{DateTime.Now.ToString("yyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture)}{Random.Shared.Next(10000):D4}.png";
                 destinationPath = Path.Combine(coverDirectory, fileName);
             } while (File.Exists(destinationPath));
 
@@ -480,4 +769,40 @@ public sealed class EquipmentPage
         List<string> SlotItems);
 
     private sealed record CaptureRequest(string ModDirectory, string ModName, string ItemName);
+
+    private sealed class ModSettingsState
+    {
+        public ModSettingsState(
+            Guid collectionId,
+            bool enabled,
+            int priority,
+            bool inherited,
+            Dictionary<string, List<string>> options,
+            bool temporary)
+        {
+            CollectionId = collectionId;
+            Enabled = enabled;
+            Priority = priority;
+            Inherited = inherited;
+            Options = options;
+            Temporary = temporary;
+        }
+
+        public ModSettingsState(string error)
+        {
+            CollectionId = Guid.Empty;
+            Error = error;
+            Options = [];
+        }
+
+        public Guid CollectionId { get; }
+        public bool Enabled { get; set; }
+        public int Priority { get; set; }
+        public bool Inherited { get; set; }
+        public bool Temporary { get; }
+        public string? Error { get; }
+        public string? Status { get; set; }
+
+        public Dictionary<string, List<string>> Options { get; set; }
+    }
 }
