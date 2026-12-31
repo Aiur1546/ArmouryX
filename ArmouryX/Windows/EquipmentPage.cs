@@ -36,6 +36,8 @@ public sealed class EquipmentPage
         this.slotId = slotId;
     }
 
+    public int? TotalCount => mods?.Count;
+
     public void Load()
     {
         mods = null;
@@ -106,10 +108,7 @@ public sealed class EquipmentPage
 
         var available = ImGui.GetContentRegionAvail();
         var cardPaneWidth = available.X * 0.64f;
-        var cardCount = $"Total:{mods.Count}";
-        var textSize = ImGui.CalcTextSize(cardCount);
-        var paneHeight = Math.Max(1f, available.Y - textSize.Y);
-        var paneStart = ImGui.GetCursorPos();
+        var paneHeight = Math.Max(1f, available.Y);
 
         if (ImGui.BeginChild($"{slotName}ModCards", new Vector2(cardPaneWidth, paneHeight), true))
             DrawModCards();
@@ -121,9 +120,6 @@ public sealed class EquipmentPage
             DrawModDetails();
 
         ImGui.EndChild();
-
-        ImGui.SetCursorPos(new Vector2(paneStart.X, paneStart.Y + paneHeight));
-        ImGui.TextUnformatted(cardCount);
     }
 
     private void DrawModCards()

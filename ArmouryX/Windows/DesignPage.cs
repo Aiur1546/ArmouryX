@@ -27,6 +27,8 @@ public sealed class DesignPage
         this.plugin = plugin;
     }
 
+    public int? TotalCount => designs?.Count;
+
     public void Dispose()
     {
         captureCancellation?.Cancel();
@@ -80,10 +82,7 @@ public sealed class DesignPage
 
         var available = ImGui.GetContentRegionAvail();
         var cardPaneWidth = available.X * 0.64f;
-        var cardCountLabel = $"Total:{designs.Count}";
-        var cardCountSize = ImGui.CalcTextSize(cardCountLabel);
-        var paneHeight = Math.Max(1f, available.Y - cardCountSize.Y);
-        var paneStart = ImGui.GetCursorPos();
+        var paneHeight = Math.Max(1f, available.Y);
 
         if (ImGui.BeginChild("DesignCards", new Vector2(cardPaneWidth, paneHeight), true))
             DrawDesignCards();
@@ -95,11 +94,6 @@ public sealed class DesignPage
             DrawDesignDetails();
 
         ImGui.EndChild();
-
-        ImGui.SetCursorPos(new Vector2(
-            paneStart.X,
-            paneStart.Y + paneHeight));
-        ImGui.TextUnformatted(cardCountLabel);
     }
 
     private void DrawDesignCards()
