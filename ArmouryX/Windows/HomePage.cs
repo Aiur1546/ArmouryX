@@ -9,10 +9,9 @@ public sealed class HomePage
 {
     private readonly ArmouryX plugin;
     private readonly Configuration configuration;
-    private string? designCoverStatus;
-    private string? modCoverStatus;
     private bool penumbraAvailable;
     private bool glamourerAvailable;
+    private bool? lastLoggedNavigationAvailability;
 
     public HomePage(ArmouryX plugin)
     {
@@ -26,14 +25,19 @@ public sealed class HomePage
     {
         penumbraAvailable = plugin.Penumbra.IsAvailable;
         glamourerAvailable = plugin.Glamourer.IsAvailable;
+        if (lastLoggedNavigationAvailability != CanNavigateToOtherPages)
+        {
+            ArmouryX.Log.Debug(CanNavigateToOtherPages
+                ? "Penumbra and Glamourer IPC are available."
+                : "Penumbra and Glamourer IPC are not both available; other pages remain locked.");
+            lastLoggedNavigationAvailability = CanNavigateToOtherPages;
+        }
     }
 
     public void Draw()
     {
         DrawPluginVersion("Penumbra", penumbraAvailable);
         DrawPluginVersion("Glamourer", glamourerAvailable);
-        if (!CanNavigateToOtherPages)
-            ImGui.TextWrapped("Load Penumbra and Glamourer to unlock the other pages.");
         ImGui.Separator();
 
         var readTemporarySettings = configuration.ReadTemporaryModSettings;
@@ -55,24 +59,21 @@ public sealed class HomePage
             "Design covers",
             GetCoverDirectory("design-covers"),
             CleanDesignCovers,
-            ClearDesignCovers,
-            ref designCoverStatus);
+            ClearDesignCovers);
 
         ImGui.Separator();
         DrawCoverManagement(
             "Mod covers",
             GetCoverDirectory("Simple-covers"),
             CleanModCovers,
-            ClearModCovers,
-            ref modCoverStatus);
+            ClearModCovers);
     }
 
     private void DrawCoverManagement(
         string title,
         string directory,
         Action clean,
-        Action clear,
-        ref string? status)
+        Action clear)
     {
         ImGui.TextUnformatted(title);
         try
@@ -81,22 +82,19 @@ public sealed class HomePage
         }
         catch (IOException exception)
         {
-            status = $"Could not read cover storage: {exception.Message}";
+            ArmouryX.Log.Error($"Could not read cover storage: {exception}");
         }
         catch (UnauthorizedAccessException exception)
         {
-            status = $"Could not read cover storage: {exception.Message}";
+            ArmouryX.Log.Error($"Could not read cover storage: {exception}");
         }
 
         if (ImGui.Button($"Clean##{title}"))
-            RunCoverAction(clean, "clean", ref status);
+            RunCoverAction(clean, "clean");
 
         ImGui.SameLine();
         if (ImGui.Button($"Clear##{title}"))
-            RunCoverAction(clear, "clear", ref status);
-
-        if (status != null)
-            ImGui.TextWrapped(status);
+            RunCoverAction(clear, "clear");
     }
 
     private static string GetCoverDirectory(string directory)
@@ -144,7 +142,7 @@ public sealed class HomePage
         }
 
         configuration.Save();
-        designCoverStatus = "Design covers cleaned (latest cover kept per design).";
+        ArmouryX.Log.Debug("Design covers cleaned; retained the latest cover per design.");
     }
 
     private void ClearDesignCovers()
@@ -152,7 +150,7 @@ public sealed class HomePage
         DeleteCoverFiles(GetCoverDirectory("design-covers"));
         configuration.DesignCovers.Clear();
         configuration.Save();
-        designCoverStatus = "All design covers cleared.";
+        ArmouryX.Log.Debug("All design covers cleared.");
     }
 
     private void CleanModCovers()
@@ -169,7 +167,7 @@ public sealed class HomePage
         }
 
         configuration.Save();
-        modCoverStatus = "Mod covers cleaned (latest cover kept per mod).";
+        ArmouryX.Log.Debug("Mod covers cleaned; retained the latest cover per mod.");
     }
 
     private void ClearModCovers()
@@ -178,7 +176,7 @@ public sealed class HomePage
         configuration.SimpleCovers.Clear();
         configuration.SimpleCoversByEquipment.Clear();
         configuration.Save();
-        modCoverStatus = "All mod covers cleared.";
+        ArmouryX.Log.Debug("All mod covers cleared.");
     }
 
     private static Dictionary<string, string> CleanLatestPerDirectory(string directory, bool groupByMod = false)
@@ -265,7 +263,7 @@ public sealed class HomePage
         return fullPath.StartsWith(fullDirectory, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void RunCoverAction(Action action, string actionName, ref string? status)
+    private static void RunCoverAction(Action action, string actionName)
     {
         try
         {
@@ -273,11 +271,11 @@ public sealed class HomePage
         }
         catch (IOException exception)
         {
-            status = $"Could not {actionName} covers: {exception.Message}";
+            ArmouryX.Log.Error($"Could not {actionName} covers: {exception}");
         }
         catch (UnauthorizedAccessException exception)
         {
-            status = $"Could not {actionName} covers: {exception.Message}";
+            ArmouryX.Log.Error($"Could not {actionName} covers: {exception}");
         }
     }
 

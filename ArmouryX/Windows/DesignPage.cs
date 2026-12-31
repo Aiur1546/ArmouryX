@@ -14,9 +14,6 @@ public sealed class DesignPage
     private readonly ArmouryX plugin;
     private Dictionary<Guid, (string DisplayName, string FullPath, uint DisplayColor, bool ShownInQdb)>? designs;
     private string? loadError;
-    private string? applyStatus;
-    private string? openStatus;
-    private string? coverStatus;
     private Guid? selectedDesignId;
     private Guid? captureDesignId;
     private CancellationTokenSource? captureCancellation;
@@ -40,9 +37,6 @@ public sealed class DesignPage
     {
         designs = null;
         loadError = null;
-        applyStatus = null;
-        openStatus = null;
-        coverStatus = null;
         selectedDesignId = null;
 
         if (!plugin.Glamourer.IsAvailable)
@@ -191,9 +185,6 @@ public sealed class DesignPage
         if (clicked)
         {
             selectedDesignId = designId;
-            applyStatus = null;
-            openStatus = null;
-            coverStatus = null;
         }
     }
 
@@ -231,12 +222,12 @@ public sealed class DesignPage
         {
             if (!plugin.Glamourer.IsAvailable)
             {
-                openStatus = "Glamourer IPC is unavailable.";
+                ArmouryX.Log.Debug("Glamourer IPC is unavailable.");
             }
             else
             {
                 plugin.Glamourer.OpenDesign(selectedDesignId.Value);
-                openStatus = "Opened the design in Glamourer.";
+                ArmouryX.Log.Debug($"Opened design {design.DisplayName} in Glamourer.");
             }
         }
 
@@ -246,24 +237,6 @@ public sealed class DesignPage
             ImGui.TextUnformatted("Capturing the current game view...");
         }
 
-        if (coverStatus != null)
-        {
-            ImGui.Spacing();
-            ImGui.TextWrapped(coverStatus);
-        }
-
-        if (applyStatus != null)
-        {
-            ImGui.Spacing();
-            ImGui.TextWrapped(applyStatus);
-        }
-
-        if (openStatus != null)
-        {
-            ImGui.Spacing();
-            ImGui.TextWrapped(openStatus);
-        }
-
         ImGui.Separator();
     }
 
@@ -271,19 +244,19 @@ public sealed class DesignPage
     {
         if (!plugin.Glamourer.IsAvailable)
         {
-            applyStatus = "Glamourer IPC is unavailable.";
+            ArmouryX.Log.Debug("Glamourer IPC is unavailable.");
             return;
         }
 
         var localPlayer = global::ArmouryX.ArmouryX.ClientState.LocalPlayer;
         if (localPlayer == null)
         {
-            applyStatus = "Your character is not currently available.";
+            ArmouryX.Log.Debug("Your character is not currently available.");
             return;
         }
 
         var result = (GlamourerApiEc)plugin.Glamourer.ApplyDesign(designId, localPlayer.ObjectIndex);
-        applyStatus = result switch
+        var status = result switch
         {
             GlamourerApiEc.Success => "Design applied to your character.",
             GlamourerApiEc.NothingDone => "No changes were made.",
@@ -292,6 +265,7 @@ public sealed class DesignPage
             GlamourerApiEc.InvalidKey => "Glamourer rejected the request because the state is locked.",
             _ => $"Failed to apply design: {result}"
         };
+        ArmouryX.Log.Debug(status);
     }
 
     private void BeginCoverCapture(Guid designId)
@@ -301,7 +275,6 @@ public sealed class DesignPage
 
         captureDesignId = designId;
         captureCancellation = new CancellationTokenSource();
-        coverStatus = null;
         captureTask = CaptureCoverAsync(ImGui.GetMainViewport().ID, captureCancellation.Token);
     }
 
@@ -322,19 +295,19 @@ public sealed class DesignPage
 
         if (task.IsCanceled)
         {
-            coverStatus = "Cover capture was cancelled.";
+            ArmouryX.Log.Debug("Design cover capture was cancelled.");
             return;
         }
 
         if (task.IsFaulted)
         {
-            coverStatus = $"Could not capture cover: {task.Exception?.GetBaseException().Message}";
+            ArmouryX.Log.Error($"Could not capture design cover: {task.Exception?.GetBaseException()}");
             return;
         }
 
         if (designId == null || !designs!.TryGetValue(designId.Value, out var design))
         {
-            coverStatus = "The selected design is no longer available.";
+            ArmouryX.Log.Debug("The selected design is no longer available for cover capture.");
             return;
         }
 
@@ -343,19 +316,19 @@ public sealed class DesignPage
             var destinationPath = GetCoverPath(designId.Value, ".png");
             File.WriteAllBytes(destinationPath, task.Result);
             SetCoverPath(designId.Value, destinationPath);
-            coverStatus = $"Cover captured for {design.DisplayName}.";
+            ArmouryX.Log.Debug($"Cover captured for {design.DisplayName}.");
         }
         catch (IOException exception)
         {
-            coverStatus = $"Could not save captured cover: {exception.Message}";
+            ArmouryX.Log.Error($"Could not save captured cover: {exception}");
         }
         catch (UnauthorizedAccessException exception)
         {
-            coverStatus = $"Could not save captured cover: {exception.Message}";
+            ArmouryX.Log.Error($"Could not save captured cover: {exception}");
         }
         catch (ArgumentException exception)
         {
-            coverStatus = $"Could not save captured cover: {exception.Message}";
+            ArmouryX.Log.Error($"Could not save captured cover: {exception}");
         }
     }
 

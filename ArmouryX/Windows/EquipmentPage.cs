@@ -24,10 +24,6 @@ public sealed class EquipmentPage
     private List<GearMod>? mods;
     private string? loadError;
     private string? selectedModDirectory;
-    private string? openModStatus;
-    private string? tryOnStatus;
-    private string? coverStatus;
-    private string? coverStatusModDirectory;
     private bool? loadedTemporarySettingsOption;
     private CaptureRequest? captureRequest;
     private CancellationTokenSource? captureCancellation;
@@ -45,8 +41,6 @@ public sealed class EquipmentPage
         mods = null;
         loadError = null;
         selectedModDirectory = null;
-        openModStatus = null;
-        tryOnStatus = null;
         coverPathCache.Clear();
         modSettings.Clear();
 
@@ -199,8 +193,6 @@ public sealed class EquipmentPage
         if (clicked)
         {
             selectedModDirectory = mod.Directory;
-            openModStatus = null;
-            tryOnStatus = null;
             LoadModSettings(mod);
         }
     }
@@ -245,55 +237,48 @@ public sealed class EquipmentPage
         if (ImGui.Button("Open in Penumbra"))
         {
             var result = plugin.Penumbra.OpenMod(mod.Directory, mod.Name);
-            openModStatus = result == Penumbra.Api.Enums.PenumbraApiEc.Success
-                ? "Opened the mod in Penumbra."
-                : $"Could not open the mod in Penumbra: {result}";
+            ArmouryX.Log.Debug(result == Penumbra.Api.Enums.PenumbraApiEc.Success
+                ? $"Opened {mod.Name} in Penumbra."
+                : $"Could not open {mod.Name} in Penumbra: {result}");
         }
 
         DrawModSettings(mod);
-
-        if (openModStatus != null)
-            ImGui.TextWrapped(openModStatus);
-
-        if (coverStatus != null && coverStatusModDirectory == mod.Directory)
-            ImGui.TextWrapped(coverStatus);
 
         ImGui.Separator();
     }
 
     private void TryOnMod(GearMod mod, string itemName)
     {
-        tryOnStatus = null;
         if (!plugin.Glamourer.IsAvailable)
         {
-            tryOnStatus = "Glamourer IPC is unavailable.";
+            ArmouryX.Log.Debug("Glamourer IPC is unavailable.");
             return;
         }
 
         if (!plugin.Penumbra.IsAvailable)
         {
-            tryOnStatus = "Penumbra IPC is unavailable.";
+            ArmouryX.Log.Debug("Penumbra IPC is unavailable.");
             return;
         }
 
         var localPlayer = global::ArmouryX.ArmouryX.ClientState.LocalPlayer;
         if (localPlayer == null)
         {
-            tryOnStatus = "Your character is not currently available.";
+            ArmouryX.Log.Debug("Your character is not currently available.");
             return;
         }
 
         if (!plugin.Gears.TryGetValue(itemName, out var gear) || gear.SlotId != slotId ||
             !TryGetApiEquipSlot(slotId, out var equipSlot))
         {
-            tryOnStatus = $"Could not determine the equipment slot for {itemName}.";
+            ArmouryX.Log.Debug($"Could not determine the equipment slot for {itemName}.");
             return;
         }
 
         var (objectValid, _, collection) = plugin.Penumbra.GetCollectionForObject(localPlayer.ObjectIndex);
         if (!objectValid)
         {
-            tryOnStatus = "Penumbra could not determine the current collection.";
+            ArmouryX.Log.Debug("Penumbra could not determine the current collection.");
             return;
         }
 
@@ -304,7 +289,7 @@ public sealed class EquipmentPage
             var disableResult = SetTryOnModEnabled(localPlayer.ObjectIndex, previousTryOn, false);
             if (disableResult is not (PenumbraApiEc.Success or PenumbraApiEc.NothingChanged))
             {
-                tryOnStatus = $"Could not disable the previous try-on mod: {disableResult}";
+                ArmouryX.Log.Debug($"Could not disable the previous try-on mod: {disableResult}");
                 return;
             }
         }
@@ -316,7 +301,7 @@ public sealed class EquipmentPage
             if (!modSettings.TryGetValue(mod.Directory, out settings) || settings.Error != null)
             {
                 var restoreStatus = RestorePreviousTryOn(localPlayer.ObjectIndex, previousTryOn);
-                tryOnStatus = $"{settings?.Error ?? "Could not read the mod settings for a temporary try-on."}{restoreStatus}";
+                ArmouryX.Log.Debug($"{settings?.Error ?? "Could not read the mod settings for a temporary try-on."}{restoreStatus}");
                 return;
             }
         }
@@ -339,7 +324,7 @@ public sealed class EquipmentPage
         if (enableResult is not (PenumbraApiEc.Success or PenumbraApiEc.NothingChanged))
         {
             var restoreStatus = RestorePreviousTryOn(localPlayer.ObjectIndex, previousTryOn);
-            tryOnStatus = $"Could not enable the mod in Penumbra: {enableResult}{restoreStatus}";
+            ArmouryX.Log.Debug($"Could not enable the mod in Penumbra: {enableResult}{restoreStatus}");
             return;
         }
 
@@ -358,14 +343,14 @@ public sealed class EquipmentPage
             var applyError = itemApplied
                 ? $"Glamourer could not apply {itemName}: {applyResult}."
                 : "Glamourer SetItem IPC is unavailable.";
-            tryOnStatus = $"{applyError}{rollbackStatus}{RestorePreviousTryOn(localPlayer.ObjectIndex, previousTryOn)}";
+            ArmouryX.Log.Debug($"{applyError}{rollbackStatus}{RestorePreviousTryOn(localPlayer.ObjectIndex, previousTryOn)}");
             return;
         }
 
         plugin.Configuration.TryOnMods[tryOnKey] = currentTryOn;
         plugin.Configuration.Save();
         LoadModSettings(mod);
-        tryOnStatus = $"Trying on {itemName} with {mod.Name}.";
+        ArmouryX.Log.Debug($"Trying on {itemName} with {mod.Name}.");
     }
 
     private PenumbraApiEc SetTryOnModEnabled(int objectIndex, TryOnModInfo tryOn, bool enabled)
@@ -426,10 +411,7 @@ public sealed class EquipmentPage
     {
         ImGui.TextUnformatted("Penumbra settings");
         if (!modSettings.TryGetValue(mod.Directory, out var settings) || settings.Error != null)
-        {
-            ImGui.TextWrapped(settings?.Error ?? "Mod settings are unavailable.");
             return;
-        }
 
         var enabled = settings.Enabled;
         if (ImGui.Checkbox($"Enabled##{slotName}{mod.Directory}", ref enabled))
@@ -443,10 +425,10 @@ public sealed class EquipmentPage
             {
                 settings.Enabled = enabled;
                 settings.Inherited = false;
-                settings.Status = "Mod enabled state updated.";
+                ArmouryX.Log.Debug($"Enabled state updated for {mod.Name}.");
             }
             else
-                settings.Status = $"Could not update enabled state: {result}";
+                ArmouryX.Log.Debug($"Could not update enabled state for {mod.Name}: {result}");
         }
 
         var priority = settings.Priority;
@@ -466,12 +448,10 @@ public sealed class EquipmentPage
             {
                 settings.Priority = priority;
                 settings.Inherited = false;
-                settings.Status = "Mod priority updated.";
+                ArmouryX.Log.Debug($"Priority updated for {mod.Name}.");
             }
             else
-            {
-                settings.Status = $"Could not update priority: {result}";
-            }
+                ArmouryX.Log.Debug($"Could not update priority for {mod.Name}: {result}");
         }
 
         foreach (var itemName in mod.SlotItems)
@@ -480,17 +460,6 @@ public sealed class EquipmentPage
                 TryOnMod(mod, itemName);
         }
 
-        if (tryOnStatus != null)
-            ImGui.TextWrapped(tryOnStatus);
-
-        if (settings.Inherited)
-            ImGui.TextUnformatted("Current values are inherited from the parent collection.");
-
-        if (settings.Temporary)
-            ImGui.TextUnformatted("Temporary settings are being used.");
-
-        if (settings.Status != null)
-            ImGui.TextWrapped(settings.Status);
     }
 
     private void LoadModSettings(GearMod mod)
@@ -549,8 +518,7 @@ public sealed class EquipmentPage
     private void BeginCoverCapture(GearMod mod, string itemName)
     {
         captureRequest = new CaptureRequest(mod.Directory, mod.Name, itemName);
-        coverStatusModDirectory = mod.Directory;
-        coverStatus = "Capturing screenshot...";
+
         captureCancellation = new CancellationTokenSource();
         captureTask = CoverCapture.CaptureAsync(
             ImGui.GetMainViewport().ID,
@@ -573,18 +541,21 @@ public sealed class EquipmentPage
 
         if (task.IsCanceled)
         {
-            coverStatus = "Screenshot capture was cancelled.";
+            ArmouryX.Log.Debug("Cover capture was canceled.");
             return;
         }
 
         if (task.IsFaulted)
         {
-            coverStatus = $"Could not capture screenshot: {task.Exception?.GetBaseException().Message}";
+            ArmouryX.Log.Error($"Could not capture screenshot: {task.Exception?.GetBaseException()}");
             return;
         }
 
         if (request == null)
-            throw new InvalidOperationException("The equipment screenshot request is missing.");
+        {
+            ArmouryX.Log.Error("The equipment screenshot request is missing.");
+            return;
+        }
 
         try
         {
@@ -613,20 +584,19 @@ public sealed class EquipmentPage
             plugin.Configuration.SimpleCovers[request.ModDirectory] = destinationPath;
             plugin.Configuration.Save();
             coverPathCache[request.ModDirectory] = destinationPath;
-            coverStatusModDirectory = request.ModDirectory;
-            coverStatus = $"Screenshot saved as the mod card cover: {destinationPath}";
+            ArmouryX.Log.Information($"Screenshot saved as the mod card cover: {destinationPath}");
         }
         catch (IOException exception)
         {
-            coverStatus = $"Could not save screenshot: {exception.Message}";
+            ArmouryX.Log.Error($"Could not save screenshot: {exception}");
         }
         catch (UnauthorizedAccessException exception)
         {
-            coverStatus = $"Could not save screenshot: {exception.Message}";
+            ArmouryX.Log.Error($"Could not save screenshot: {exception}");
         }
         catch (ArgumentException exception)
         {
-            coverStatus = $"Could not save screenshot: {exception.Message}";
+            ArmouryX.Log.Error($"Could not save screenshot: {exception}");
         }
     }
 
@@ -795,6 +765,7 @@ public sealed class EquipmentPage
             CollectionId = Guid.Empty;
             Error = error;
             Options = [];
+            ArmouryX.Log.Debug(error);
         }
 
         public Guid CollectionId { get; }
@@ -803,7 +774,6 @@ public sealed class EquipmentPage
         public bool Inherited { get; set; }
         public bool Temporary { get; }
         public string? Error { get; }
-        public string? Status { get; set; }
 
         public Dictionary<string, List<string>> Options { get; set; }
     }
