@@ -63,6 +63,8 @@ public class MainWindow : Window, IDisposable
     public void Dispose()
     {
         designPage.Dispose();
+        foreach (var equipmentPage in equipmentPages.Values)
+            equipmentPage.Dispose();
     }
 
     public override void Draw()
