@@ -1,5 +1,7 @@
 using System.IO;
 using System.Numerics;
+using System.Threading;
+using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Textures.TextureWraps;
 using ECommons.ExcelServices;
@@ -10,14 +12,21 @@ namespace ArmouryX.Windows;
 public sealed class EquipmentPage
 {
     private const float CardWidth = 144f;
-    private const float CoverAspectRatio = 405f / 720f;
+    private const float CoverAspectRatio = 2f / 3f;
 
     private readonly ArmouryX plugin;
     private readonly string slotName;
     private readonly EquipSlotCategoryEnum slotId;
+    private readonly Dictionary<string, string?> coverPathCache = new(StringComparer.OrdinalIgnoreCase);
     private List<GearMod>? mods;
     private string? loadError;
     private string? selectedModDirectory;
+    private string? openModStatus;
+    private string? coverStatus;
+    private string? coverStatusModDirectory;
+    private CaptureRequest? captureRequest;
+    private CancellationTokenSource? captureCancellation;
+    private Task<byte[]>? captureTask;
 
     public EquipmentPage(ArmouryX plugin, string slotName, EquipSlotCategoryEnum slotId)
     {
@@ -31,6 +40,8 @@ public sealed class EquipmentPage
         mods = null;
         loadError = null;
         selectedModDirectory = null;
+        openModStatus = null;
+        coverPathCache.Clear();
 
         if (!plugin.Penumbra.IsAvailable)
         {
@@ -81,6 +92,8 @@ public sealed class EquipmentPage
 
     public void Draw()
     {
+        ProcessCoverCapture();
+
         if (loadError != null)
         {
             ImGui.TextUnformatted(loadError);
@@ -160,7 +173,7 @@ public sealed class EquipmentPage
         var imageMax = imageMin + new Vector2(imageWidth, imageHeight);
         drawList.AddRectFilled(imageMin, imageMax, ImGui.GetColorU32(ImGuiCol.FrameBg), 3f);
 
-        if (!DrawCoverImage(mod.ImagePath, imageMin, imageMax))
+        if (!DrawCoverImage(GetModCoverPath(mod), imageMin, imageMax))
         {
             const string placeholder = "No image";
             var textSize = ImGui.CalcTextSize(placeholder);
@@ -177,7 +190,10 @@ public sealed class EquipmentPage
         ImGui.PopClipRect();
 
         if (clicked)
+        {
             selectedModDirectory = mod.Directory;
+            openModStatus = null;
+        }
     }
 
     private void DrawModDetails()
@@ -190,7 +206,7 @@ public sealed class EquipmentPage
         }
 
         ImGui.TextUnformatted(mod.Name);
-        DrawCoverPreview(mod.ImagePath);
+        DrawCoverPreview(GetModCoverPath(mod));
 
         ImGui.Separator();
         DrawDetail("Author", mod.Author);
@@ -200,9 +216,179 @@ public sealed class EquipmentPage
         DrawDetail("Path", mod.Path);
         DrawDetail("Description", mod.Description);
 
+        if (ImGui.Button("Open in Penumbra"))
+        {
+            var result = plugin.Penumbra.OpenMod(mod.Directory, mod.Name);
+            openModStatus = result == Penumbra.Api.Enums.PenumbraApiEc.Success
+                ? "Opened the mod in Penumbra."
+                : $"Could not open the mod in Penumbra: {result}";
+        }
+
+        ImGui.SameLine();
+        if (ImGui.Button(captureTask == null ? "Capture screenshot" : "Capturing...") && captureTask == null)
+            BeginCoverCapture(mod, mod.SlotItems[0]);
+
+        if (openModStatus != null)
+            ImGui.TextWrapped(openModStatus);
+
         ImGui.TextUnformatted($"{slotName} equipment changes (s:1)");
         foreach (var item in mod.SlotItems)
             ImGui.TextWrapped(item);
+
+        if (coverStatus != null && coverStatusModDirectory == mod.Directory)
+            ImGui.TextWrapped(coverStatus);
+    }
+
+    public void Dispose()
+    {
+        captureCancellation?.Cancel();
+        captureCancellation?.Dispose();
+    }
+
+    private void BeginCoverCapture(GearMod mod, string itemName)
+    {
+        captureRequest = new CaptureRequest(mod.Directory, mod.Name, itemName);
+        coverStatusModDirectory = mod.Directory;
+        coverStatus = "Capturing screenshot...";
+        captureCancellation = new CancellationTokenSource();
+        captureTask = CoverCapture.CaptureAsync(
+            ImGui.GetMainViewport().ID,
+            600,
+            900,
+            "ArmouryX equipment cover",
+            captureCancellation.Token);
+    }
+
+    private void ProcessCoverCapture()
+    {
+        if (captureTask is not { IsCompleted: true } task)
+            return;
+
+        var request = captureRequest;
+        captureTask = null;
+        captureRequest = null;
+        captureCancellation?.Dispose();
+        captureCancellation = null;
+
+        if (task.IsCanceled)
+        {
+            coverStatus = "Screenshot capture was cancelled.";
+            return;
+        }
+
+        if (task.IsFaulted)
+        {
+            coverStatus = $"Could not capture screenshot: {task.Exception?.GetBaseException().Message}";
+            return;
+        }
+
+        if (request == null)
+            throw new InvalidOperationException("The equipment screenshot request is missing.");
+
+        try
+        {
+            var coverDirectory = Path.Combine(
+                global::ArmouryX.ArmouryX.PluginInterface.ConfigDirectory.FullName,
+                "Simple-covers",
+                SanitizeDirectoryName(request.ModName),
+                SanitizeDirectoryName(request.ItemName));
+            Directory.CreateDirectory(coverDirectory);
+
+            string destinationPath;
+            do
+            {
+                var fileName = $"{DateTime.Now.ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture)}{Random.Shared.Next(10000):D4}.png";
+                destinationPath = Path.Combine(coverDirectory, fileName);
+            } while (File.Exists(destinationPath));
+
+            File.WriteAllBytes(destinationPath, task.Result);
+            if (!plugin.Configuration.SimpleCoversByEquipment.TryGetValue(request.ModDirectory, out var equipmentCovers))
+            {
+                equipmentCovers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                plugin.Configuration.SimpleCoversByEquipment.Add(request.ModDirectory, equipmentCovers);
+            }
+
+            equipmentCovers[request.ItemName] = destinationPath;
+            plugin.Configuration.SimpleCovers[request.ModDirectory] = destinationPath;
+            plugin.Configuration.Save();
+            coverPathCache[request.ModDirectory] = destinationPath;
+            coverStatusModDirectory = request.ModDirectory;
+            coverStatus = $"Screenshot saved as the mod card cover: {destinationPath}";
+        }
+        catch (IOException exception)
+        {
+            coverStatus = $"Could not save screenshot: {exception.Message}";
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            coverStatus = $"Could not save screenshot: {exception.Message}";
+        }
+        catch (ArgumentException exception)
+        {
+            coverStatus = $"Could not save screenshot: {exception.Message}";
+        }
+    }
+
+    private static string SanitizeDirectoryName(string name)
+    {
+        var invalidCharacters = Path.GetInvalidFileNameChars();
+        var safeName = string.Concat(name.Select(character =>
+            invalidCharacters.Contains(character) ? '_' : character)).Trim().TrimEnd('.');
+        if (safeName.Length == 0 || safeName is "." or "..")
+            throw new ArgumentException("The mod or equipment name cannot be used as a folder name.", nameof(name));
+
+        var deviceName = safeName.Split('.')[0];
+        if (deviceName.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
+            deviceName.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
+            deviceName.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||
+            deviceName.Equals("NUL", StringComparison.OrdinalIgnoreCase) ||
+            (deviceName.Length == 4 &&
+             (deviceName.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
+              deviceName.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) &&
+             deviceName[3] is >= '1' and <= '9'))
+        {
+            safeName = $"_{safeName}";
+        }
+
+        return safeName;
+    }
+
+    private string? GetModCoverPath(GearMod mod)
+    {
+        if (coverPathCache.TryGetValue(mod.Directory, out var cachedCoverPath))
+        {
+            if (cachedCoverPath == null || File.Exists(cachedCoverPath))
+                return cachedCoverPath ?? mod.ImagePath;
+
+            coverPathCache.Remove(mod.Directory);
+        }
+
+        var localCoverPaths = new List<string>();
+        if (plugin.Configuration.SimpleCoversByEquipment.TryGetValue(mod.Directory, out var equipmentCovers))
+        {
+            foreach (var itemName in mod.SlotItems)
+            {
+                if (equipmentCovers.TryGetValue(itemName, out var itemCoverPath) && File.Exists(itemCoverPath))
+                    localCoverPaths.Add(itemCoverPath);
+            }
+        }
+
+        if (plugin.Configuration.SimpleCovers.TryGetValue(mod.Directory, out var previousCoverPath) &&
+            File.Exists(previousCoverPath) &&
+            mod.SlotItems.Any(itemName =>
+                string.Equals(
+                    Path.GetFileName(Path.GetDirectoryName(previousCoverPath)),
+                    SanitizeDirectoryName(itemName),
+                    StringComparison.OrdinalIgnoreCase)))
+        {
+            localCoverPaths.Add(previousCoverPath);
+        }
+
+        var coverPath = localCoverPaths
+            .OrderByDescending(File.GetLastWriteTimeUtc)
+            .FirstOrDefault();
+        coverPathCache[mod.Directory] = coverPath;
+        return coverPath ?? mod.ImagePath;
     }
 
     private static void DrawDetail(string label, string value)
@@ -292,4 +478,6 @@ public sealed class EquipmentPage
         string Path,
         string? ImagePath,
         List<string> SlotItems);
+
+    private sealed record CaptureRequest(string ModDirectory, string ModName, string ItemName);
 }
