@@ -31,5 +31,7 @@ This is shown when the user expands the plugin entry in /xlplugins.</Description
     <EmbeddedResource Include="..\Data\OK.png" LogicalName="ArmouryX.Data.OK.png" />
     <EmbeddedResource Include="..\Data\Pic.png" LogicalName="ArmouryX.Data.Pic.png" />
     <EmbeddedResource Include="..\Data\Jump.png" LogicalName="ArmouryX.Data.Jump.png" />
+    <EmbeddedResource Include="..\Data\List.png" LogicalName="ArmouryX.Data.List.png" />
+    <EmbeddedResource Include="..\Data\Main.png" LogicalName="ArmouryX.Data.Main.png" />
   </ItemGroup>
 </Project>

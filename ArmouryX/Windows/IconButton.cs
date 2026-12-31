@@ -28,6 +28,20 @@ internal static class IconButton
         return Draw(icon, id, tooltip, TryOnButtonSize, TryOnIconSize);
     }
 
+    public static void DrawIcon(string resourceName, Vector2 position, Vector2 size)
+    {
+        var icon = global::ArmouryX.ArmouryX.TextureProvider
+            .GetFromManifestResource(typeof(IconButton).Assembly, resourceName)
+            .GetWrapOrEmpty();
+        ImGui.GetWindowDrawList().AddImage(
+            icon.Handle,
+            position,
+            position + size,
+            Vector2.Zero,
+            Vector2.One,
+            ImGui.GetColorU32(ImGuiCol.Text));
+    }
+
     private static bool Draw(
         IDalamudTextureWrap icon,
         string id,

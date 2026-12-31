@@ -91,11 +91,21 @@ public class MainWindow : Window, IDisposable
         {
             if (sidebar.Success)
             {
-                if (ImGui.Button(sidebarCollapsed ? ">" : "<", new Vector2(-1, 0)))
-                    sidebarCollapsed = !sidebarCollapsed;
+                var toggleSidebarClicked = ImGui.Button("##ToggleSidebar", new Vector2(-1, 0));
+                var toggleSidebarHovered = ImGui.IsItemHovered();
+                var toggleButtonMin = ImGui.GetItemRectMin();
+                var toggleButtonMax = ImGui.GetItemRectMax();
+                var toggleIconSize = new Vector2(20f * scale);
+                var toggleIconPosition = new Vector2(
+                    toggleButtonMin.X + ImGui.GetStyle().FramePadding.X,
+                    toggleButtonMin.Y + (toggleButtonMax.Y - toggleButtonMin.Y - toggleIconSize.Y) * 0.5f);
+                IconButton.DrawIcon("ArmouryX.Data.List.png", toggleIconPosition, toggleIconSize);
 
-                if (ImGui.IsItemHovered())
+                if (toggleSidebarHovered)
                     ImGui.SetTooltip(sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar");
+
+                if (toggleSidebarClicked)
+                    sidebarCollapsed = !sidebarCollapsed;
 
                 DrawSidebarButton(Page.Home, "Home", "H");
                 ImGui.BeginDisabled(!canNavigateToOtherPages);
@@ -138,6 +148,41 @@ public class MainWindow : Window, IDisposable
 
     private bool DrawSidebarButton(Page page, string label, string collapsedLabel, int? totalCount = null)
     {
+        if (page == Page.Home)
+        {
+            var clickedHome = ImGui.Button($"##{page}", new Vector2(-1, 0));
+            var hoveredHome = ImGui.IsItemHovered();
+            var buttonMin = ImGui.GetItemRectMin();
+            var buttonMax = ImGui.GetItemRectMax();
+            var iconSize = 20f * ImGuiHelpers.GlobalScale;
+            var iconPosition = sidebarCollapsed
+                ? buttonMin + (buttonMax - buttonMin - new Vector2(iconSize)) * 0.5f
+                : new Vector2(
+                    buttonMin.X + ImGui.GetStyle().FramePadding.X,
+                    buttonMin.Y + (buttonMax.Y - buttonMin.Y - iconSize) * 0.5f);
+            IconButton.DrawIcon("ArmouryX.Data.Main.png", iconPosition, new Vector2(iconSize));
+
+            if (!sidebarCollapsed)
+            {
+                var labelSize = ImGui.CalcTextSize(label);
+                var textPosition = new Vector2(
+                    iconPosition.X + iconSize + ImGui.GetStyle().ItemInnerSpacing.X,
+                    buttonMin.Y + (buttonMax.Y - buttonMin.Y - labelSize.Y) * 0.5f);
+                ImGui.GetWindowDrawList().AddText(
+                    textPosition,
+                    ImGui.GetColorU32(ImGuiCol.Text),
+                    label);
+            }
+
+            if (sidebarCollapsed && hoveredHome)
+                ImGui.SetTooltip(label);
+
+            if (clickedHome)
+                currentPage = page;
+
+            return clickedHome;
+        }
+
         var buttonLabel = sidebarCollapsed ? $"{collapsedLabel}##{page}" : $"{label}##{page}";
         ImGui.PushStyleVar(
             ImGuiStyleVar.ButtonTextAlign,
