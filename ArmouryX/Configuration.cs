@@ -1,6 +1,7 @@
-﻿using Dalamud.Configuration;
-using System;
+﻿using System;
 using System.Collections.Generic;
+using ArmouryX.Data;
+using Dalamud.Configuration;
 
 namespace ArmouryX;
 
@@ -21,16 +22,4 @@ public class Configuration : IPluginConfiguration
     {
         global::ArmouryX.ArmouryX.PluginInterface.SavePluginConfig(this);
     }
-}
-
-[Serializable]
-public sealed class TryOnModInfo
-{
-    public Guid CollectionId { get; set; }
-    public string ModDirectory { get; set; } = string.Empty;
-    public string ModName { get; set; } = string.Empty;
-    public string ItemName { get; set; } = string.Empty;
-    public bool UsesTemporarySettings { get; set; }
-    public int Priority { get; set; }
-    public Dictionary<string, List<string>> Settings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
