@@ -15,6 +15,7 @@ public sealed class DesignPage
     private Dictionary<Guid, (string DisplayName, string FullPath, uint DisplayColor, bool ShownInQdb)>? designs;
     private string? loadError;
     private string? applyStatus;
+    private string? openStatus;
     private string? coverStatus;
     private Guid? selectedDesignId;
     private Guid? captureDesignId;
@@ -40,6 +41,7 @@ public sealed class DesignPage
         designs = null;
         loadError = null;
         applyStatus = null;
+        openStatus = null;
         coverStatus = null;
         selectedDesignId = null;
 
@@ -84,17 +86,26 @@ public sealed class DesignPage
 
         var available = ImGui.GetContentRegionAvail();
         var cardPaneWidth = available.X * 0.64f;
+        var cardCountLabel = $"Total cards: {designs.Count}";
+        var cardCountSize = ImGui.CalcTextSize(cardCountLabel);
+        var paneHeight = Math.Max(1f, available.Y - cardCountSize.Y);
+        var paneStart = ImGui.GetCursorPos();
 
-        if (ImGui.BeginChild("DesignCards", new Vector2(cardPaneWidth, 0), true))
+        if (ImGui.BeginChild("DesignCards", new Vector2(cardPaneWidth, paneHeight), true))
             DrawDesignCards();
 
         ImGui.EndChild();
         ImGui.SameLine();
 
-        if (ImGui.BeginChild("DesignDetails", Vector2.Zero, true))
+        if (ImGui.BeginChild("DesignDetails", new Vector2(0, paneHeight), true))
             DrawDesignDetails();
 
         ImGui.EndChild();
+
+        ImGui.SetCursorPos(new Vector2(
+            paneStart.X + available.X - cardCountSize.X,
+            paneStart.Y + paneHeight));
+        ImGui.TextUnformatted(cardCountLabel);
     }
 
     private void DrawDesignCards()
@@ -181,6 +192,7 @@ public sealed class DesignPage
         {
             selectedDesignId = designId;
             applyStatus = null;
+            openStatus = null;
             coverStatus = null;
         }
     }
@@ -197,23 +209,6 @@ public sealed class DesignPage
 
         ImGui.TextUnformatted(design.DisplayName);
         DrawCoverPreview(selectedDesignId.Value);
-        ImGui.Separator();
-
-        ImGui.TextUnformatted("Full Selector Path");
-        ImGui.TextWrapped(design.FullPath);
-        ImGui.Spacing();
-
-        ImGui.TextUnformatted("Design ID");
-        ImGui.TextWrapped(selectedDesignId.Value.ToString());
-        ImGui.Spacing();
-
-        ImGui.TextUnformatted("Shown in Quick Design Bar");
-        ImGui.TextUnformatted(design.ShownInQdb ? "Yes" : "No");
-        ImGui.Spacing();
-
-        ImGui.TextUnformatted("Display Color");
-        ImGui.TextUnformatted($"0x{design.DisplayColor:X8}");
-        ImGui.Spacing();
 
         if (ImGui.Button("Capture cover") && captureTask == null)
             BeginCoverCapture(selectedDesignId.Value);
@@ -221,6 +216,20 @@ public sealed class DesignPage
         ImGui.Spacing();
         if (ImGui.Button("Apply to self"))
             ApplyDesignToSelf(selectedDesignId.Value);
+
+        ImGui.Spacing();
+        if (ImGui.Button("Open in Glamourer"))
+        {
+            if (!plugin.Glamourer.IsAvailable)
+            {
+                openStatus = "Glamourer IPC is unavailable.";
+            }
+            else
+            {
+                plugin.Glamourer.OpenDesign(selectedDesignId.Value);
+                openStatus = "Opened the design in Glamourer.";
+            }
+        }
 
         if (captureTask != null)
         {
@@ -239,6 +248,30 @@ public sealed class DesignPage
             ImGui.Spacing();
             ImGui.TextWrapped(applyStatus);
         }
+
+        if (openStatus != null)
+        {
+            ImGui.Spacing();
+            ImGui.TextWrapped(openStatus);
+        }
+
+        ImGui.Separator();
+
+        ImGui.TextUnformatted("Full Selector Path");
+        ImGui.TextWrapped(design.FullPath);
+        ImGui.Spacing();
+
+        ImGui.TextUnformatted("Design ID");
+        ImGui.TextWrapped(selectedDesignId.Value.ToString());
+        ImGui.Spacing();
+
+        ImGui.TextUnformatted("Shown in Quick Design Bar");
+        ImGui.TextUnformatted(design.ShownInQdb ? "Yes" : "No");
+        ImGui.Spacing();
+
+        ImGui.TextUnformatted("Display Color");
+        ImGui.TextUnformatted($"0x{design.DisplayColor:X8}");
+        ImGui.Spacing();
     }
 
     private void ApplyDesignToSelf(Guid designId)
