@@ -112,6 +112,7 @@ public sealed partial class EquipmentPage
         if (safeName.Length == 0 || safeName is "." or "..")
             throw new ArgumentException("The mod or equipment name cannot be used as a folder name.", nameof(name));
 
+        // Windows reserves these device names even when an extension is appended.
         var deviceName = safeName.Split('.')[0];
         if (deviceName.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
             deviceName.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
@@ -148,6 +149,7 @@ public sealed partial class EquipmentPage
             }
         }
 
+        // Older configurations stored one cover per mod; reuse it only when its folder identifies a slot.
         if (plugin.Configuration.SimpleCovers.TryGetValue(mod.Directory, out var previousCoverPath) &&
             File.Exists(previousCoverPath) &&
             mod.SlotItems.Any(itemName =>

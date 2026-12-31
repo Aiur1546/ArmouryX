@@ -109,7 +109,12 @@ public class MainWindow : Window, IDisposable
 
                 DrawSidebarButton(Page.Home, "Home", "H");
                 ImGui.BeginDisabled(!canNavigateToOtherPages);
-                if (DrawSidebarButton(Page.Design, "Design", "D", designPage.TotalCount))
+                if (DrawSidebarButton(
+                        Page.Design,
+                        "Design",
+                        "D",
+                        designPage.TotalCount,
+                        "ArmouryX.Data.Info.png"))
                     designPage.Load();
 
                 foreach (var definition in EquipmentPageDefinitions)
@@ -146,12 +151,17 @@ public class MainWindow : Window, IDisposable
         }
     }
 
-    private bool DrawSidebarButton(Page page, string label, string collapsedLabel, int? totalCount = null)
+    private bool DrawSidebarButton(
+        Page page,
+        string label,
+        string collapsedLabel,
+        int? totalCount = null,
+        string? iconResource = null)
     {
-        if (page == Page.Home)
+        if (page == Page.Home || iconResource != null)
         {
-            var clickedHome = ImGui.Button($"##{page}", new Vector2(-1, 0));
-            var hoveredHome = ImGui.IsItemHovered();
+            var iconButtonClicked = ImGui.Button($"##{page}", new Vector2(-1, 0));
+            var iconButtonHovered = ImGui.IsItemHovered();
             var buttonMin = ImGui.GetItemRectMin();
             var buttonMax = ImGui.GetItemRectMax();
             var iconSize = 20f * ImGuiHelpers.GlobalScale;
@@ -160,7 +170,10 @@ public class MainWindow : Window, IDisposable
                 : new Vector2(
                     buttonMin.X + ImGui.GetStyle().FramePadding.X,
                     buttonMin.Y + (buttonMax.Y - buttonMin.Y - iconSize) * 0.5f);
-            IconButton.DrawIcon("ArmouryX.Data.Main.png", iconPosition, new Vector2(iconSize));
+            IconButton.DrawIcon(
+                iconResource ?? "ArmouryX.Data.Main.png",
+                iconPosition,
+                new Vector2(iconSize));
 
             if (!sidebarCollapsed)
             {
@@ -174,13 +187,16 @@ public class MainWindow : Window, IDisposable
                     label);
             }
 
-            if (sidebarCollapsed && hoveredHome)
-                ImGui.SetTooltip(label);
+            if (sidebarCollapsed && iconButtonHovered)
+                ImGui.SetTooltip(totalCount.HasValue ? $"{label}\nTotal:{totalCount.Value}" : label);
 
-            if (clickedHome)
+            if (!sidebarCollapsed && totalCount.HasValue)
+                DrawSidebarCount(totalCount.Value, buttonMin, buttonMax);
+
+            if (iconButtonClicked)
                 currentPage = page;
 
-            return clickedHome;
+            return iconButtonClicked;
         }
 
         var buttonLabel = sidebarCollapsed ? $"{collapsedLabel}##{page}" : $"{label}##{page}";
@@ -194,24 +210,25 @@ public class MainWindow : Window, IDisposable
             ImGui.SetTooltip(totalCount.HasValue ? $"{label}\nTotal:{totalCount.Value}" : label);
 
         if (!sidebarCollapsed && totalCount.HasValue)
-        {
-            var countLabel = $"{totalCount.Value}";
-            var textSize = ImGui.CalcTextSize(countLabel);
-            var buttonMin = ImGui.GetItemRectMin();
-            var buttonMax = ImGui.GetItemRectMax();
-            var framePadding = ImGui.GetStyle().FramePadding;
-            var textPosition = new Vector2(
-                buttonMax.X - framePadding.X - textSize.X,
-                buttonMin.Y + (buttonMax.Y - buttonMin.Y - textSize.Y) * 0.5f);
-            ImGui.GetWindowDrawList().AddText(
-                textPosition,
-                ImGui.GetColorU32(ImGuiCol.Text),
-                countLabel);
-        }
+            DrawSidebarCount(totalCount.Value, ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
 
         if (clicked)
             currentPage = page;
 
         return clicked;
+    }
+
+    private static void DrawSidebarCount(int totalCount, Vector2 buttonMin, Vector2 buttonMax)
+    {
+        var countLabel = $"{totalCount}";
+        var textSize = ImGui.CalcTextSize(countLabel);
+        var framePadding = ImGui.GetStyle().FramePadding;
+        var textPosition = new Vector2(
+            buttonMax.X - framePadding.X - textSize.X,
+            buttonMin.Y + (buttonMax.Y - buttonMin.Y - textSize.Y) * 0.5f);
+        ImGui.GetWindowDrawList().AddText(
+            textPosition,
+            ImGui.GetColorU32(ImGuiCol.Text),
+            countLabel);
     }
 }

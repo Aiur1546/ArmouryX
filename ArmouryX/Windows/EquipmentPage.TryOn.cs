@@ -46,6 +46,7 @@ public sealed partial class EquipmentPage
         }
 
         var tryOnKey = slotId.ToString();
+        // Keep the previous try-on available for restoration until the replacement is fully applied.
         plugin.Configuration.TryOnMods.TryGetValue(tryOnKey, out var previousTryOn);
         if (previousTryOn != null)
         {
@@ -69,6 +70,7 @@ public sealed partial class EquipmentPage
             }
         }
 
+        // Save the effective settings so a temporary try-on can be reapplied later.
         var currentTryOn = new TryOnModInfo
         {
             CollectionId = collection.Id,
