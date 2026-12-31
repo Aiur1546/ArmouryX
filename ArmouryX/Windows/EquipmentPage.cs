@@ -105,26 +105,25 @@ public sealed class EquipmentPage
             return;
 
         var available = ImGui.GetContentRegionAvail();
-        var contentPosition = ImGui.GetCursorScreenPos();
         var cardPaneWidth = available.X * 0.64f;
+        var cardCount = $"Total:{mods.Count}";
+        var textSize = ImGui.CalcTextSize(cardCount);
+        var paneHeight = Math.Max(1f, available.Y - textSize.Y);
+        var paneStart = ImGui.GetCursorPos();
 
-        if (ImGui.BeginChild($"{slotName}ModCards", new Vector2(cardPaneWidth, 0), true))
+        if (ImGui.BeginChild($"{slotName}ModCards", new Vector2(cardPaneWidth, paneHeight), true))
             DrawModCards();
 
         ImGui.EndChild();
         ImGui.SameLine();
 
-        if (ImGui.BeginChild($"{slotName}ModDetails", Vector2.Zero, true))
+        if (ImGui.BeginChild($"{slotName}ModDetails", new Vector2(0, paneHeight), true))
             DrawModDetails();
 
         ImGui.EndChild();
 
-        var cardCount = $"Total cards: {mods.Count}";
-        var textSize = ImGui.CalcTextSize(cardCount);
-        ImGui.GetWindowDrawList().AddText(
-            contentPosition + available - textSize,
-            ImGui.GetColorU32(ImGuiCol.Text),
-            cardCount);
+        ImGui.SetCursorPos(new Vector2(paneStart.X, paneStart.Y + paneHeight));
+        ImGui.TextUnformatted(cardCount);
     }
 
     private void DrawModCards()
@@ -158,6 +157,9 @@ public sealed class EquipmentPage
         var position = ImGui.GetCursorScreenPos();
         var clicked = ImGui.InvisibleButton($"{slotName}ModCard##{mod.Directory}", size);
         var hovered = ImGui.IsItemHovered();
+        if (hovered)
+            ImGui.SetTooltip(mod.Name);
+
         var selected = selectedModDirectory == mod.Directory;
         var drawList = ImGui.GetWindowDrawList();
         var cardMax = position + size;
@@ -230,11 +232,12 @@ public sealed class EquipmentPage
 
         DrawCoverPreview(GetModCoverPath(mod));
 
-        if (ImGui.Button(captureTask == null ? "Capture screenshot" : "Capturing...") && captureTask == null)
+        if (IconButton.Draw("ArmouryX.Data.Pic.png", $"##CaptureMod{slotName}", "Capture screenshot") &&
+            captureTask == null)
             BeginCoverCapture(mod, mod.SlotItems[0]);
 
         ImGui.SameLine();
-        if (ImGui.Button("Open in Penumbra"))
+        if (IconButton.Draw("ArmouryX.Data.Jump.png", $"##OpenMod{slotName}", "Open in Penumbra"))
         {
             var result = plugin.Penumbra.OpenMod(mod.Directory, mod.Name);
             ArmouryX.Log.Debug(result == Penumbra.Api.Enums.PenumbraApiEc.Success
@@ -454,10 +457,30 @@ public sealed class EquipmentPage
                 ArmouryX.Log.Debug($"Could not update priority for {mod.Name}: {result}");
         }
 
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var availableWidth = ImGui.GetContentRegionAvail().X;
+        var buttonsPerRow = Math.Max(
+            1,
+            (int)((availableWidth + spacing) / (IconButton.TryOnButtonSize + spacing)));
+        var buttonIndex = 0;
         foreach (var itemName in mod.SlotItems)
         {
-            if (ImGui.Button($"{itemName}##TryOn{slotName}{mod.Directory}{itemName}"))
+            if (!plugin.Gears.TryGetValue(itemName, out var gear))
+            {
+                ArmouryX.Log.Error($"Could not find gear data for {itemName}.");
+                continue;
+            }
+
+            if (buttonIndex > 0 && buttonIndex % buttonsPerRow != 0)
+                ImGui.SameLine();
+
+            if (IconButton.DrawGameIcon(
+                    gear.Icon,
+                    $"##TryOn{slotName}{mod.Directory}{itemName}",
+                    itemName))
                 TryOnMod(mod, itemName);
+
+            buttonIndex++;
         }
 
     }

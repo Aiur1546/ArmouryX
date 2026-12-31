@@ -28,9 +28,8 @@ This is shown when the user expands the plugin entry in /xlplugins.</Description
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\Data\goat.png">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Visible>false</Visible>
-    </Content>
+    <EmbeddedResource Include="..\Data\OK.png" LogicalName="ArmouryX.Data.OK.png" />
+    <EmbeddedResource Include="..\Data\Pic.png" LogicalName="ArmouryX.Data.Pic.png" />
+    <EmbeddedResource Include="..\Data\Jump.png" LogicalName="ArmouryX.Data.Jump.png" />
   </ItemGroup>
 </Project>

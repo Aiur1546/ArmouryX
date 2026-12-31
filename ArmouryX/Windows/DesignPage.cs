@@ -80,7 +80,7 @@ public sealed class DesignPage
 
         var available = ImGui.GetContentRegionAvail();
         var cardPaneWidth = available.X * 0.64f;
-        var cardCountLabel = $"Total cards: {designs.Count}";
+        var cardCountLabel = $"Total:{designs.Count}";
         var cardCountSize = ImGui.CalcTextSize(cardCountLabel);
         var paneHeight = Math.Max(1f, available.Y - cardCountSize.Y);
         var paneStart = ImGui.GetCursorPos();
@@ -97,7 +97,7 @@ public sealed class DesignPage
         ImGui.EndChild();
 
         ImGui.SetCursorPos(new Vector2(
-            paneStart.X + available.X - cardCountSize.X,
+            paneStart.X,
             paneStart.Y + paneHeight));
         ImGui.TextUnformatted(cardCountLabel);
     }
@@ -150,6 +150,9 @@ public sealed class DesignPage
         var position = ImGui.GetCursorScreenPos();
         var clicked = ImGui.InvisibleButton($"DesignCard##{designId}", size);
         var hovered = ImGui.IsItemHovered();
+        if (hovered)
+            ImGui.SetTooltip(name);
+
         var selected = selectedDesignId == designId;
         var drawList = ImGui.GetWindowDrawList();
         var cardMax = position + size;
@@ -210,15 +213,15 @@ public sealed class DesignPage
 
         DrawCoverPreview(selectedDesignId.Value);
 
-        if (ImGui.Button("Apply to self"))
+        if (IconButton.Draw("ArmouryX.Data.OK.png", "##ApplyDesign", "Apply to self"))
             ApplyDesignToSelf(selectedDesignId.Value);
 
         ImGui.SameLine();
-        if (ImGui.Button("Capture cover") && captureTask == null)
+        if (IconButton.Draw("ArmouryX.Data.Pic.png", "##CaptureDesign", "Capture cover") && captureTask == null)
             BeginCoverCapture(selectedDesignId.Value);
 
         ImGui.SameLine();
-        if (ImGui.Button("Open in Glamourer"))
+        if (IconButton.Draw("ArmouryX.Data.Jump.png", "##OpenDesign", "Open in Glamourer"))
         {
             if (!plugin.Glamourer.IsAvailable)
             {
