@@ -16,6 +16,7 @@ public sealed class DesignPage
     private Dictionary<Guid, (string DisplayName, string FullPath, uint DisplayColor, bool ShownInQdb)>? designs;
     private string? loadError;
     private Guid? selectedDesignId;
+    private string searchText = string.Empty;
     private Guid? captureDesignId;
     private CancellationTokenSource? captureCancellation;
     private Task<byte[]>? captureTask;
@@ -104,9 +105,24 @@ public sealed class DesignPage
 
     private void DrawDesignCards()
     {
+        ImGui.InputText("Filter by name", ref searchText, 256);
+
+        if (designs!.Count == 0)
+        {
+            ImGui.TextUnformatted("No applicable designs were found.");
+            return;
+        }
+
         var visibleDesigns = designs!
+            .Where(design => design.Value.DisplayName.Contains(searchText, StringComparison.OrdinalIgnoreCase))
             .OrderBy(design => design.Value.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();
+        if (visibleDesigns.Count == 0)
+        {
+            ImGui.TextUnformatted("No designs match the name filter.");
+            return;
+        }
+
         var spacing = ImGui.GetStyle().ItemSpacing;
         var availableWidth = ImGui.GetContentRegionAvail().X;
         var columnCount = Math.Max(1, (int)((availableWidth + spacing.X) / (CardWidth + spacing.X)));

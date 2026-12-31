@@ -20,6 +20,7 @@ public sealed partial class EquipmentPage
     private List<GearMod>? mods;
     private string? loadError;
     private string? selectedModDirectory;
+    private string searchText = string.Empty;
     private bool? loadedTemporarySettingsOption;
 
     public EquipmentPage(ArmouryX plugin, string slotName, EquipSlotCategoryEnum slotId)
@@ -122,9 +123,20 @@ public sealed partial class EquipmentPage
 
     private void DrawModCards()
     {
+        ImGui.InputText("Filter by name", ref searchText, 256);
+
         if (mods!.Count == 0)
         {
             ImGui.TextUnformatted($"No mods changing {slotName.ToLowerInvariant()} equipment (s:1) were found.");
+            return;
+        }
+
+        var visibleMods = mods
+            .Where(mod => mod.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (visibleMods.Count == 0)
+        {
+            ImGui.TextUnformatted("No mods match the name filter.");
             return;
         }
 
@@ -133,12 +145,12 @@ public sealed partial class EquipmentPage
         var columnCount = Math.Max(1, (int)((availableWidth + spacing.X) / (CardWidth + spacing.X)));
         var cardWidth = Math.Max(1f, (availableWidth - spacing.X * (columnCount - 1)) / columnCount);
 
-        for (var index = 0; index < mods.Count; index++)
+        for (var index = 0; index < visibleMods.Count; index++)
         {
-            var mod = mods[index];
+            var mod = visibleMods[index];
             DrawModCard(mod, cardWidth);
 
-            if ((index + 1) % columnCount != 0 && index + 1 < mods.Count)
+            if ((index + 1) % columnCount != 0 && index + 1 < visibleMods.Count)
                 ImGui.SameLine();
         }
     }
