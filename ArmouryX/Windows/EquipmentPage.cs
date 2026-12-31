@@ -238,6 +238,10 @@ public sealed class EquipmentPage
 
         DrawCoverPreview(GetModCoverPath(mod));
 
+        if (ImGui.Button(captureTask == null ? "Capture screenshot" : "Capturing...") && captureTask == null)
+            BeginCoverCapture(mod, mod.SlotItems[0]);
+
+        ImGui.SameLine();
         if (ImGui.Button("Open in Penumbra"))
         {
             var result = plugin.Penumbra.OpenMod(mod.Directory, mod.Name);
@@ -245,10 +249,6 @@ public sealed class EquipmentPage
                 ? "Opened the mod in Penumbra."
                 : $"Could not open the mod in Penumbra: {result}";
         }
-
-        ImGui.SameLine();
-        if (ImGui.Button(captureTask == null ? "Capture screenshot" : "Capturing...") && captureTask == null)
-            BeginCoverCapture(mod, mod.SlotItems[0]);
 
         DrawModSettings(mod);
 
@@ -364,6 +364,7 @@ public sealed class EquipmentPage
 
         plugin.Configuration.TryOnMods[tryOnKey] = currentTryOn;
         plugin.Configuration.Save();
+        LoadModSettings(mod);
         tryOnStatus = $"Trying on {itemName} with {mod.Name}.";
     }
 
