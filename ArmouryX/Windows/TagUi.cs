@@ -1,13 +1,68 @@
 using System.Globalization;
 using ArmouryX.Data;
 using Dalamud.Bindings.ImGui;
-using ECommons.ImGuiMethods;
 
 namespace ArmouryX.Windows;
 
 internal static class TagUi
 {
-    private const string TagDragDropId = "ARMOURYX_TAG";
+    public static void DrawTagFilters(
+        ArmouryX plugin,
+        string id,
+        HashSet<string> selectedTags)
+    {
+        selectedTags.RemoveWhere(name => !plugin.Configuration.Tags.Any(tag =>
+            string.Equals(tag.Name, name, StringComparison.OrdinalIgnoreCase)));
+
+        if (ImGui.Button($"Filter by tags##{id}"))
+            ImGui.OpenPopup($"TagFilterPopup:{id}");
+
+        if (ImGui.BeginPopup($"TagFilterPopup:{id}"))
+        {
+            if (plugin.Configuration.Tags.Count == 0)
+            {
+                ImGui.TextUnformatted("No tags are available.");
+            }
+            else
+            {
+                foreach (var tag in plugin.Configuration.Tags)
+                {
+                    var isSelected = selectedTags.Contains(tag.Name);
+                    if (ImGui.Checkbox($"{tag.Name}##Filter:{id}:{tag.Name}", ref isSelected))
+                    {
+                        if (isSelected)
+                            selectedTags.Add(tag.Name);
+                        else
+                            selectedTags.Remove(tag.Name);
+                    }
+                }
+            }
+
+            ImGui.EndPopup();
+        }
+
+        ImGui.NewLine();
+        var rowStart = ImGui.GetCursorPosX();
+        var rowWidth = ImGui.GetContentRegionAvail().X;
+        var isFirst = true;
+        foreach (var tag in plugin.Configuration.Tags.Where(tag => selectedTags.Contains(tag.Name)).ToList())
+        {
+            var labelWidth = ImGui.CalcTextSize(tag.Name).X + ImGui.GetStyle().FramePadding.X * 2;
+            PlaceNext(labelWidth, ref isFirst, ref rowStart, rowWidth);
+            PushTagColors(tag.Color);
+            ImGui.Button($"{tag.Name}##ActiveFilter:{id}:{tag.Name}");
+            var remove = ImGui.IsItemHovered() && ImGui.IsItemClicked(ImGuiMouseButton.Right);
+            ImGui.PopStyleColor(4);
+            if (remove)
+                selectedTags.Remove(tag.Name);
+        }
+    }
+
+    public static bool MatchesTagFilters(
+        IEnumerable<string> assignedTags,
+        HashSet<string> selectedTags)
+        => selectedTags.Count == 0 ||
+           assignedTags.Any(assigned => selectedTags.Contains(assigned));
 
     public static void DrawEntityTags(
         ArmouryX plugin,
@@ -33,19 +88,7 @@ internal static class TagUi
             var labelWidth = ImGui.CalcTextSize(tag.Name).X + ImGui.GetStyle().FramePadding.X * 2;
             PlaceNext(labelWidth, ref isFirst, ref rowStart, rowWidth);
 
-            var color = new Vector4(
-                ((tag.Color >> 16) & 0xFF) / 255f,
-                ((tag.Color >> 8) & 0xFF) / 255f,
-                (tag.Color & 0xFF) / 255f,
-                1f);
-            var textColor = color.X * 0.299f + color.Y * 0.587f + color.Z * 0.114f > 0.6f
-                ? new Vector4(0f, 0f, 0f, 1f)
-                : new Vector4(1f, 1f, 1f, 1f);
-
-            ImGui.PushStyleColor(ImGuiCol.Button, color);
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, Vector4.Lerp(color, Vector4.One, 0.15f));
-            ImGui.PushStyleColor(ImGuiCol.ButtonActive, Vector4.Lerp(color, Vector4.Zero, 0.15f));
-            ImGui.PushStyleColor(ImGuiCol.Text, textColor);
+            PushTagColors(tag.Color);
             ImGui.Button($"{tag.Name}##Tag:{id}:{tag.Name}");
             var hovered = ImGui.IsItemHovered();
             var remove = hovered &&
@@ -122,13 +165,12 @@ internal static class TagUi
         }
     }
 
-    public static bool DrawManagedTag(
+    public static void DrawManagedTag(
         ArmouryX plugin,
         TagInfo tag,
         int designCount,
         int modCount,
         string id,
-        int tagIndex,
         ref string colorText,
         ref float rowStart,
         float rowWidth,
@@ -146,36 +188,10 @@ internal static class TagUi
         ImGui.Button($"{tag.Name}##ManagedTag:{id}");
         var hovered = ImGui.IsItemHovered();
         var clicked = ImGui.IsItemClicked(ImGuiMouseButton.Left);
-
-        if (ImGui.BeginDragDropSource())
-        {
-            ImGuiDragDrop.SetDragDropPayload(TagDragDropId, tagIndex);
-            ImGui.TextUnformatted(tag.Name);
-            ImGui.EndDragDropSource();
-        }
-
-        var reordered = false;
-        if (ImGui.BeginDragDropTarget())
-        {
-            if (ImGuiDragDrop.AcceptDragDropPayload<int>(TagDragDropId, out var sourceIndex))
-            {
-                var tags = plugin.Configuration.Tags;
-                var targetIndex = tags.IndexOf(tag);
-                if (sourceIndex >= 0 && targetIndex >= 0 && sourceIndex != targetIndex)
-                {
-                    var draggedTag = tags[sourceIndex];
-                    tags.RemoveAt(sourceIndex);
-                    tags.Insert(sourceIndex < targetIndex ? targetIndex - 1 : targetIndex, draggedTag);
-                    plugin.Configuration.Save();
-                    reordered = true;
-                }
-            }
-            ImGui.EndDragDropTarget();
-        }
         ImGui.PopStyleColor();
 
         if (hovered)
-            ImGui.SetTooltip($"Designs: {designCount}\nMods: {modCount}\nDrag to change display order.");
+            ImGui.SetTooltip($"Designs: {designCount}\nMods: {modCount}");
 
         var popupId = $"EditTag:{id}";
         if (clicked)
@@ -185,8 +201,6 @@ internal static class TagUi
             DrawColorEditor(plugin, tag, id, ref colorText);
             ImGui.EndPopup();
         }
-
-        return reordered;
     }
 
     private static void DrawColorEditor(ArmouryX plugin, TagInfo tag, string id, ref string colorText)
@@ -218,6 +232,23 @@ internal static class TagUi
         }
     }
 
+    private static void PushTagColors(uint tagColor)
+    {
+        var color = new Vector4(
+            ((tagColor >> 16) & 0xFF) / 255f,
+            ((tagColor >> 8) & 0xFF) / 255f,
+            (tagColor & 0xFF) / 255f,
+            1f);
+        var textColor = color.X * 0.299f + color.Y * 0.587f + color.Z * 0.114f > 0.6f
+            ? new Vector4(0f, 0f, 0f, 1f)
+            : new Vector4(1f, 1f, 1f, 1f);
+
+        ImGui.PushStyleColor(ImGuiCol.Button, color);
+        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, Vector4.Lerp(color, Vector4.One, 0.15f));
+        ImGui.PushStyleColor(ImGuiCol.ButtonActive, Vector4.Lerp(color, Vector4.Zero, 0.15f));
+        ImGui.PushStyleColor(ImGuiCol.Text, textColor);
+    }
+
     private static void PlaceNext(float itemWidth, ref bool isFirst, ref float rowStart, float rowWidth)
     {
         if (isFirst)
@@ -230,6 +261,7 @@ internal static class TagUi
         var previousItemRight = ImGui.GetItemRectMax().X - ImGui.GetWindowPos().X;
         if (previousItemRight + spacing + itemWidth > rowStart + rowWidth)
         {
+            ImGui.NewLine();
             rowStart = ImGui.GetCursorPosX();
         }
         else

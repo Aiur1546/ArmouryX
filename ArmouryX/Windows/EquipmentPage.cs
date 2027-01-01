@@ -21,6 +21,7 @@ public sealed partial class EquipmentPage
     private string? loadError;
     private string? selectedModDirectory;
     private string searchText = string.Empty;
+    private readonly HashSet<string> selectedTagFilters = new(StringComparer.OrdinalIgnoreCase);
     private string tagInput = string.Empty;
     private bool? loadedTemporarySettingsOption;
 
@@ -124,8 +125,21 @@ public sealed partial class EquipmentPage
 
     private void DrawModCards()
     {
-        ImGui.InputText("Filter by name", ref searchText, 256);
+        ImGui.SetNextItemWidth(Math.Max(
+            50f,
+            ImGui.GetContentRegionAvail().X - 125f - ImGui.GetStyle().ItemSpacing.X));
+        ImGui.InputTextWithHint("##ModNameFilter", "Filter by name", ref searchText, 256);
+        ImGui.SameLine();
+        TagUi.DrawTagFilters(plugin, $"Mod:{slotName}", selectedTagFilters);
+        ImGui.Separator();
 
+        if (ImGui.BeginChild($"{slotName}ModCardResults", Vector2.Zero, false))
+            DrawModCardResults();
+        ImGui.EndChild();
+    }
+
+    private void DrawModCardResults()
+    {
         if (mods!.Count == 0)
         {
             ImGui.TextUnformatted($"No mods changing {slotName.ToLowerInvariant()} equipment (s:1) were found.");
@@ -134,10 +148,14 @@ public sealed partial class EquipmentPage
 
         var visibleMods = mods
             .Where(mod => mod.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase))
+            .Where(mod =>
+                selectedTagFilters.Count == 0 ||
+                (plugin.Configuration.ModTags.TryGetValue(mod.Directory, out var tags) &&
+                 TagUi.MatchesTagFilters(tags, selectedTagFilters)))
             .ToList();
         if (visibleMods.Count == 0)
         {
-            ImGui.TextUnformatted("No mods match the name filter.");
+            ImGui.TextUnformatted("No mods match the current filters.");
             return;
         }
 

@@ -8,7 +8,7 @@ ArmouryX 是一个 Dalamud 插件，用于浏览 Penumbra 装备 Mod 和 Glamour
 - 为 Mod 和 Design 截图保存封面。
 - 隐藏不需要的 Mod 卡片，并在 Hidden 页面恢复。
 - 按 Glamourer 组筛选 Design。
-- 为 Design 和 Mod 添加标签，并在 Tags 页面调整标签颜色和展示顺序。
+- 为 Design 和 Mod 添加标签，并在 Tags 页面调整标签颜色、清理未使用标签。
 
 ## 使用
 

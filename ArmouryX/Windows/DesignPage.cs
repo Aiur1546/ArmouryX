@@ -17,6 +17,7 @@ public sealed class DesignPage
     private string? loadError;
     private Guid? selectedDesignId;
     private string searchText = string.Empty;
+    private readonly HashSet<string> selectedTagFilters = new(StringComparer.OrdinalIgnoreCase);
     private Guid? captureDesignId;
     private CancellationTokenSource? captureCancellation;
     private Task<byte[]>? captureTask;
@@ -106,8 +107,21 @@ public sealed class DesignPage
 
     private void DrawDesignCards()
     {
-        ImGui.InputText("Filter by name", ref searchText, 256);
+        ImGui.SetNextItemWidth(Math.Max(
+            50f,
+            ImGui.GetContentRegionAvail().X - 125f - ImGui.GetStyle().ItemSpacing.X));
+        ImGui.InputTextWithHint("##DesignNameFilter", "Filter by name", ref searchText, 256);
+        ImGui.SameLine();
+        TagUi.DrawTagFilters(plugin, "Design", selectedTagFilters);
+        ImGui.Separator();
 
+        if (ImGui.BeginChild("DesignCardResults", Vector2.Zero, false))
+            DrawDesignCardResults();
+        ImGui.EndChild();
+    }
+
+    private void DrawDesignCardResults()
+    {
         if (designs!.Count == 0)
         {
             ImGui.TextUnformatted("No applicable designs were found.");
@@ -116,11 +130,15 @@ public sealed class DesignPage
 
         var visibleDesigns = designs!
             .Where(design => design.Value.DisplayName.Contains(searchText, StringComparison.OrdinalIgnoreCase))
+            .Where(design =>
+                selectedTagFilters.Count == 0 ||
+                (plugin.Configuration.DesignTags.TryGetValue(design.Key, out var tags) &&
+                 TagUi.MatchesTagFilters(tags, selectedTagFilters)))
             .OrderBy(design => design.Value.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();
         if (visibleDesigns.Count == 0)
         {
-            ImGui.TextUnformatted("No designs match the name filter.");
+            ImGui.TextUnformatted("No designs match the current filters.");
             return;
         }
 

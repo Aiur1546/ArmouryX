@@ -15,7 +15,27 @@ public sealed class TagsPage
 
     public void Draw()
     {
-        ImGui.TextUnformatted("Click a tag to edit its RGB color. Drag tags to change their display order.");
+        if (ImGui.Button("Clean unused tags"))
+        {
+            var usedTags = plugin.Configuration.DesignTags.Values
+                .Concat(plugin.Configuration.ModTags.Values)
+                .SelectMany(assigned => assigned)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var removedCount = plugin.Configuration.Tags.RemoveAll(tag => !usedTags.Contains(tag.Name));
+            if (removedCount > 0)
+            {
+                foreach (var tagName in colorInputs.Keys
+                             .Where(name => !plugin.Configuration.Tags.Any(tag =>
+                                 string.Equals(tag.Name, name, StringComparison.OrdinalIgnoreCase)))
+                             .ToList())
+                    colorInputs.Remove(tagName);
+
+                plugin.Configuration.Save();
+            }
+        }
+
+        ImGui.SameLine();
+        ImGui.TextUnformatted("Click a tag to edit its RGB color.");
         ImGui.Separator();
 
         var tags = plugin.Configuration.Tags;
@@ -42,18 +62,16 @@ public sealed class TagsPage
             }
 
             var editedColorText = colorText;
-            if (TagUi.DrawManagedTag(
-                    plugin,
-                    tag,
-                    designCount,
-                    modCount,
-                    index.ToString(),
-                    index,
-                    ref editedColorText,
-                    ref rowStart,
-                    rowWidth,
-                    ref isFirst))
-                return;
+            TagUi.DrawManagedTag(
+                plugin,
+                tag,
+                designCount,
+                modCount,
+                index.ToString(),
+                ref editedColorText,
+                ref rowStart,
+                rowWidth,
+                ref isFirst);
 
             colorInputs[tag.Name] = editedColorText;
         }
