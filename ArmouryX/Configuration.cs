@@ -18,6 +18,9 @@ public class Configuration : IPluginConfiguration
     public Dictionary<Guid, string> DesignCovers { get; set; } = new();
     public Dictionary<string, string> SimpleCovers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, Dictionary<string, string>> SimpleCoversByEquipment { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<TagInfo> Tags { get; set; } = [];
+    public Dictionary<Guid, List<string>> DesignTags { get; set; } = new();
+    public Dictionary<string, List<string>> ModTags { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     // The below exists just to make saving less cumbersome
     public void Save()

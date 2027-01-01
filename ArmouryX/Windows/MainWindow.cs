@@ -23,6 +23,7 @@ public class MainWindow : Window, IDisposable
         Wrists,
         Fingers,
         Design,
+        Tags,
         HiddenMods
     }
 
@@ -42,6 +43,7 @@ public class MainWindow : Window, IDisposable
     private readonly ArmouryX plugin;
     private readonly HomePage homePage;
     private readonly DesignPage designPage;
+    private readonly TagsPage tagsPage;
     private readonly HiddenModsPage hiddenModsPage;
     private readonly Dictionary<Page, EquipmentPage> equipmentPages;
     private bool sidebarCollapsed;
@@ -59,6 +61,7 @@ public class MainWindow : Window, IDisposable
 
         homePage = new HomePage(plugin);
         designPage = new DesignPage(plugin);
+        tagsPage = new TagsPage(plugin);
         equipmentPages = EquipmentPageDefinitions.ToDictionary(
             definition => definition.Page,
             definition => new EquipmentPage(plugin, definition.Label, definition.Slot));
@@ -84,7 +87,7 @@ public class MainWindow : Window, IDisposable
     {
         homePage.RefreshPluginAvailability();
         var canNavigateToOtherPages = homePage.CanNavigateToOtherPages;
-        if (!canNavigateToOtherPages && currentPage != Page.HiddenMods)
+        if (!canNavigateToOtherPages && currentPage is not (Page.HiddenMods or Page.Tags))
             currentPage = Page.Home;
 
         var scale = ImGuiHelpers.GlobalScale;
@@ -132,6 +135,7 @@ public class MainWindow : Window, IDisposable
                 }
                 ImGui.EndDisabled();
 
+                DrawSidebarButton(Page.Tags, "Tags", "T");
                 DrawSidebarButton(
                     Page.HiddenMods,
                     "Hidden",
@@ -156,6 +160,9 @@ public class MainWindow : Window, IDisposable
                 break;
             case Page.HiddenMods:
                 hiddenModsPage.Draw();
+                break;
+            case Page.Tags:
+                tagsPage.Draw();
                 break;
             default:
                 if (equipmentPages.TryGetValue(currentPage, out var equipmentPage))

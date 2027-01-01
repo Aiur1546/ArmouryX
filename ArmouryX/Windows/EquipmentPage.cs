@@ -21,6 +21,7 @@ public sealed partial class EquipmentPage
     private string? loadError;
     private string? selectedModDirectory;
     private string searchText = string.Empty;
+    private string tagInput = string.Empty;
     private bool? loadedTemporarySettingsOption;
 
     public EquipmentPage(ArmouryX plugin, string slotName, EquipSlotCategoryEnum slotId)
@@ -257,6 +258,29 @@ public sealed partial class EquipmentPage
             HideMod(mod);
             return;
         }
+
+        var tags = plugin.Configuration.ModTags.TryGetValue(mod.Directory, out var assignedTags)
+            ? assignedTags
+            : [];
+        TagUi.DrawEntityTags(
+            plugin,
+            $"Mod:{mod.Directory}",
+            tags,
+            ref tagInput,
+            name =>
+            {
+                if (!plugin.Configuration.ModTags.ContainsKey(mod.Directory))
+                    plugin.Configuration.ModTags[mod.Directory] = tags;
+                tags.Add(name);
+                plugin.Configuration.Save();
+            },
+            name =>
+            {
+                tags.RemoveAll(tag => string.Equals(tag, name, StringComparison.OrdinalIgnoreCase));
+                if (tags.Count == 0)
+                    plugin.Configuration.ModTags.Remove(mod.Directory);
+                plugin.Configuration.Save();
+            });
 
         DrawModSettings(mod);
 

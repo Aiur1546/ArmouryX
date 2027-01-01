@@ -20,6 +20,7 @@ public sealed class DesignPage
     private Guid? captureDesignId;
     private CancellationTokenSource? captureCancellation;
     private Task<byte[]>? captureTask;
+    private string tagInput = string.Empty;
 
     private const float CardWidth = 144f;
     private const float CoverAspectRatio = 405f / 720f;
@@ -249,6 +250,30 @@ public sealed class DesignPage
                 ArmouryX.Log.Debug($"Opened design {design.DisplayName} in Glamourer.");
             }
         }
+
+        var designId = selectedDesignId.Value;
+        var tags = plugin.Configuration.DesignTags.TryGetValue(designId, out var assignedTags)
+            ? assignedTags
+            : [];
+        TagUi.DrawEntityTags(
+            plugin,
+            $"Design:{designId}",
+            tags,
+            ref tagInput,
+            name =>
+            {
+                if (!plugin.Configuration.DesignTags.ContainsKey(designId))
+                    plugin.Configuration.DesignTags[designId] = tags;
+                tags.Add(name);
+                plugin.Configuration.Save();
+            },
+            name =>
+            {
+                tags.RemoveAll(tag => string.Equals(tag, name, StringComparison.OrdinalIgnoreCase));
+                if (tags.Count == 0)
+                    plugin.Configuration.DesignTags.Remove(designId);
+                plugin.Configuration.Save();
+            });
 
         if (captureTask != null)
         {
