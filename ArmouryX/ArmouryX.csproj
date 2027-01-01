@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.0.0.1</Version>
+    <Version>0.1.0.1</Version>
     <!-- Manifest fields (see https://github.com/goatcorp/DalamudPackager/blob/827d88dc/DalamudPackager/DalamudPackager.cs#L420) -->
     <Author>Aiur1433</Author>
     <Name>ArmouryX</Name>
-    <Punchline>A short one-liner that shows up in /xlplugins.</Punchline>
-    <Description>A brief overview of what your plugin does, highlighting its key features.
-This is shown when the user expands the plugin entry in /xlplugins.</Description>
+    <Punchline>Penumbra Mod and Glamourer Design Manager</Punchline>
+    <Description>A plugin for managing Penumbra mods and Glamourer designs.</Description>
     <RepoUrl>https://github.com/Aiur1546/ArmouryX</RepoUrl>
     <Tags>Glamourer;Penumbra;tags;photos</Tags>
   </PropertyGroup>
