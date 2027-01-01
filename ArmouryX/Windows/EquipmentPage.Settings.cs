@@ -14,18 +14,15 @@ public sealed partial class EquipmentPage
         var enabled = settings.Enabled;
         if (ImGui.Checkbox($"Enabled##{slotName}{mod.Directory}", ref enabled))
         {
-            var result = plugin.Penumbra.SetModEnabled(
-                settings.CollectionId,
-                mod.Directory,
-                mod.Name,
-                enabled);
+            var result = SetModEnabled(mod, settings, enabled);
             if (result is PenumbraApiEc.Success or PenumbraApiEc.NothingChanged)
             {
                 settings.Enabled = enabled;
                 settings.Inherited = false;
+                settings.Temporary = plugin.Configuration.ReadTemporaryModSettings;
                 ArmouryX.Log.Debug($"Enabled state updated for {mod.Name}.");
             }
-            else
+            else if (result.HasValue)
                 ArmouryX.Log.Debug($"Could not update enabled state for {mod.Name}: {result}");
         }
 
@@ -37,18 +34,15 @@ public sealed partial class EquipmentPage
                 10,
                 flags: ImGuiInputTextFlags.CharsDecimal | ImGuiInputTextFlags.EnterReturnsTrue))
         {
-            var result = plugin.Penumbra.SetModPriority(
-                settings.CollectionId,
-                mod.Directory,
-                mod.Name,
-                priority);
+            var result = SetModPriority(mod, settings, priority);
             if (result is PenumbraApiEc.Success or PenumbraApiEc.NothingChanged)
             {
                 settings.Priority = priority;
                 settings.Inherited = false;
+                settings.Temporary = plugin.Configuration.ReadTemporaryModSettings;
                 ArmouryX.Log.Debug($"Priority updated for {mod.Name}.");
             }
-            else
+            else if (result.HasValue)
                 ArmouryX.Log.Debug($"Could not update priority for {mod.Name}: {result}");
         }
 
@@ -77,6 +71,57 @@ public sealed partial class EquipmentPage
 
             buttonIndex++;
         }
+    }
+
+    private PenumbraApiEc? SetModEnabled(GearMod mod, ModSettingsState settings, bool enabled)
+    {
+        if (plugin.Configuration.ReadTemporaryModSettings)
+            return SetTemporaryModSettings(mod, settings, enabled, settings.Priority);
+
+        return plugin.Penumbra.SetModEnabled(
+            settings.CollectionId,
+            mod.Directory,
+            mod.Name,
+            enabled);
+    }
+
+    private PenumbraApiEc? SetModPriority(GearMod mod, ModSettingsState settings, int priority)
+    {
+        if (plugin.Configuration.ReadTemporaryModSettings)
+            return SetTemporaryModSettings(mod, settings, settings.Enabled, priority);
+
+        return plugin.Penumbra.SetModPriority(
+            settings.CollectionId,
+            mod.Directory,
+            mod.Name,
+            priority);
+    }
+
+    private PenumbraApiEc? SetTemporaryModSettings(
+        GearMod mod,
+        ModSettingsState settings,
+        bool enabled,
+        int priority)
+    {
+        var localPlayer = global::ArmouryX.ArmouryX.ClientState.LocalPlayer;
+        if (localPlayer == null)
+        {
+            ArmouryX.Log.Debug($"Your character is not currently available; temporary settings for {mod.Name} were not changed.");
+            return null;
+        }
+
+        var options = settings.Options.ToDictionary(
+            pair => pair.Key,
+            pair => (IReadOnlyList<string>)pair.Value,
+            StringComparer.OrdinalIgnoreCase);
+        return plugin.Penumbra.SetTemporaryModSettingsPlayer(
+            localPlayer.ObjectIndex,
+            mod.Directory,
+            mod.Name,
+            enabled,
+            priority,
+            options,
+            "ArmouryX mod details");
     }
 
     private void LoadModSettings(GearMod mod)
@@ -156,7 +201,7 @@ public sealed partial class EquipmentPage
         public bool Enabled { get; set; }
         public int Priority { get; set; }
         public bool Inherited { get; set; }
-        public bool Temporary { get; }
+        public bool Temporary { get; set; }
         public string? Error { get; }
 
         public Dictionary<string, List<string>> Options { get; set; }

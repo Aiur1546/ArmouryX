@@ -45,7 +45,7 @@ public sealed class HomePage
         ImGui.Separator();
 
         var readTemporarySettings = configuration.ReadTemporaryModSettings;
-        if (ImGui.Checkbox("Read temporary mod settings", ref readTemporarySettings))
+        if (ImGui.Checkbox("Use temporary settings for mod changes", ref readTemporarySettings))
         {
             configuration.ReadTemporaryModSettings = readTemporarySettings;
             configuration.Save();
