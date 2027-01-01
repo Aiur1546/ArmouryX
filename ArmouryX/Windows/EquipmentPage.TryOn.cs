@@ -51,9 +51,17 @@ public sealed partial class EquipmentPage
         if (previousTryOn != null)
         {
             var disableResult = SetTryOnModEnabled(localPlayer.ObjectIndex, previousTryOn, false);
-            if (disableResult is not (PenumbraApiEc.Success or PenumbraApiEc.NothingChanged))
+            if (disableResult == PenumbraApiEc.ModMissing)
             {
-                ArmouryX.Log.Debug($"Could not disable the previous try-on mod: {disableResult}");
+                ArmouryX.Log.Warning(
+                    $"The previous try-on mod {previousTryOn.ModName} is no longer available; removing its stale record.");
+                plugin.Configuration.TryOnMods.Remove(tryOnKey);
+                plugin.Configuration.Save();
+                previousTryOn = null;
+            }
+            else if (disableResult is not (PenumbraApiEc.Success or PenumbraApiEc.NothingChanged))
+            {
+                ArmouryX.Log.Warning($"Could not disable the previous try-on mod: {disableResult}");
                 return;
             }
         }
@@ -65,7 +73,7 @@ public sealed partial class EquipmentPage
             if (!modSettings.TryGetValue(mod.Directory, out settings) || settings.Error != null)
             {
                 var restoreStatus = RestorePreviousTryOn(localPlayer.ObjectIndex, previousTryOn);
-                ArmouryX.Log.Debug($"{settings?.Error ?? "Could not read the mod settings for a temporary try-on."}{restoreStatus}");
+                ArmouryX.Log.Warning($"{settings?.Error ?? "Could not read the mod settings for a temporary try-on."}{restoreStatus}");
                 return;
             }
         }
@@ -89,7 +97,7 @@ public sealed partial class EquipmentPage
         if (enableResult is not (PenumbraApiEc.Success or PenumbraApiEc.NothingChanged))
         {
             var restoreStatus = RestorePreviousTryOn(localPlayer.ObjectIndex, previousTryOn);
-            ArmouryX.Log.Debug($"Could not enable the mod in Penumbra: {enableResult}{restoreStatus}");
+            ArmouryX.Log.Warning($"Could not enable the mod in Penumbra: {enableResult}{restoreStatus}");
             return;
         }
 
@@ -108,7 +116,7 @@ public sealed partial class EquipmentPage
             var applyError = itemApplied
                 ? $"Glamourer could not apply {itemName}: {applyResult}."
                 : "Glamourer SetItem IPC is unavailable.";
-            ArmouryX.Log.Debug($"{applyError}{rollbackStatus}{RestorePreviousTryOn(localPlayer.ObjectIndex, previousTryOn)}");
+            ArmouryX.Log.Warning($"{applyError}{rollbackStatus}{RestorePreviousTryOn(localPlayer.ObjectIndex, previousTryOn)}");
             return;
         }
 
