@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using ArmouryX.Data;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
@@ -14,6 +15,7 @@ public class MainWindow : Window, IDisposable
     {
         Home,
         Head,
+        Hair,
         Body,
         Hands,
         Legs,
@@ -27,9 +29,10 @@ public class MainWindow : Window, IDisposable
         HiddenMods
     }
 
-    private static readonly (Page Page, string Label, EquipSlotCategoryEnum Slot)[] EquipmentPageDefinitions =
+    private static readonly (Page Page, string Label, EquipSlotCategoryEnum? Slot)[] EquipmentPageDefinitions =
     [
         (Page.Head, "Head", EquipSlotCategoryEnum.Head),
+        (Page.Hair, "Hair", null),
         (Page.Body, "Body", EquipSlotCategoryEnum.Body),
         (Page.Hands, "Hands", EquipSlotCategoryEnum.Gloves),
         (Page.Legs, "Legs", EquipSlotCategoryEnum.Legs),
@@ -113,27 +116,37 @@ public class MainWindow : Window, IDisposable
                 if (toggleSidebarClicked)
                     sidebarCollapsed = !sidebarCollapsed;
 
-                DrawSidebarButton(Page.Home, "Home", "H");
-                ImGui.BeginDisabled(!canNavigateToOtherPages);
-                if (DrawSidebarButton(
-                        Page.Design,
-                        "Design",
-                        "D",
-                        designPage.TotalCount,
-                        "ArmouryX.Data.Info.png"))
-                    designPage.Load();
-
-                foreach (var definition in EquipmentPageDefinitions)
+                var bottomButtonsHeight =
+                    (ImGui.GetFrameHeightWithSpacing() * 2f) - ImGui.GetStyle().ItemSpacing.Y;
+                using (var navigation = ImRaii.Child(
+                           "SidebarNavigation",
+                           new Vector2(0, -bottomButtonsHeight)))
                 {
-                    var equipmentPage = equipmentPages[definition.Page];
-                    if (DrawSidebarButton(
-                            definition.Page,
-                            definition.Label,
-                            definition.Label[..1],
-                            equipmentPage.TotalCount))
-                        equipmentPage.Load();
+                    if (navigation.Success)
+                    {
+                        DrawSidebarButton(Page.Home, "Home", "H");
+                        ImGui.BeginDisabled(!canNavigateToOtherPages);
+                        if (DrawSidebarButton(
+                                Page.Design,
+                                "Design",
+                                "D",
+                                designPage.TotalCount,
+                                "ArmouryX.Data.Info.png"))
+                            designPage.Load();
+
+                        foreach (var definition in EquipmentPageDefinitions)
+                        {
+                            var equipmentPage = equipmentPages[definition.Page];
+                            if (DrawSidebarButton(
+                                    definition.Page,
+                                    definition.Label,
+                                    definition.Label[..1],
+                                    equipmentPage.TotalCount))
+                                equipmentPage.Load();
+                        }
+                        ImGui.EndDisabled();
+                    }
                 }
-                ImGui.EndDisabled();
 
                 DrawSidebarButton(Page.Tags, "Tags", "T");
                 DrawSidebarButton(
@@ -252,17 +265,23 @@ public class MainWindow : Window, IDisposable
             countLabel);
     }
 
-    private void RefreshEquipmentPage(EquipSlotCategoryEnum slotId)
+    private void RefreshEquipmentPage(HiddenModInfo hiddenMod)
     {
+        if (string.Equals(hiddenMod.SlotName, "Hair", StringComparison.OrdinalIgnoreCase))
+        {
+            equipmentPages[Page.Hair].Load();
+            return;
+        }
+
         foreach (var definition in EquipmentPageDefinitions)
         {
-            if (definition.Slot != slotId)
+            if (definition.Page == Page.Hair || definition.Slot != hiddenMod.SlotId)
                 continue;
 
             equipmentPages[definition.Page].Load();
             return;
         }
 
-        ArmouryX.Log.Debug($"Could not find an equipment page for hidden slot {slotId}.");
+        ArmouryX.Log.Debug($"Could not find an equipment page for hidden slot {hiddenMod.SlotId}.");
     }
 }

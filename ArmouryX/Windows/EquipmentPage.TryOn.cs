@@ -31,8 +31,10 @@ public sealed partial class EquipmentPage
             return;
         }
 
-        if (!plugin.Gears.TryGetValue(itemName, out var gear) || gear.SlotId != slotId ||
-            !TryGetApiEquipSlot(slotId, out var equipSlot))
+        if (slotId is not { } category ||
+            !plugin.Gears.TryGetValue(itemName, out var gear) ||
+            gear.SlotId != category ||
+            !TryGetApiEquipSlot(category, out var equipSlot))
         {
             ArmouryX.Log.Debug($"Could not determine the equipment slot for {itemName}.");
             return;
@@ -45,7 +47,7 @@ public sealed partial class EquipmentPage
             return;
         }
 
-        var tryOnKey = slotId.ToString();
+        var tryOnKey = category.ToString();
         // Keep the previous try-on available for restoration until the replacement is fully applied.
         plugin.Configuration.TryOnMods.TryGetValue(tryOnKey, out var previousTryOn);
         if (previousTryOn != null)

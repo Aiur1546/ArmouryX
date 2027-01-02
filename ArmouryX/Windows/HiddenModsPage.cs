@@ -7,9 +7,9 @@ namespace ArmouryX.Windows;
 public sealed class HiddenModsPage
 {
     private readonly ArmouryX plugin;
-    private readonly Action<EquipSlotCategoryEnum> refreshEquipmentPage;
+    private readonly Action<HiddenModInfo> refreshEquipmentPage;
 
-    public HiddenModsPage(ArmouryX plugin, Action<EquipSlotCategoryEnum> refreshEquipmentPage)
+    public HiddenModsPage(ArmouryX plugin, Action<HiddenModInfo> refreshEquipmentPage)
     {
         this.plugin = plugin;
         this.refreshEquipmentPage = refreshEquipmentPage;
@@ -53,7 +53,7 @@ public sealed class HiddenModsPage
                     hiddenMod.ModDirectory,
                     StringComparison.OrdinalIgnoreCase));
             plugin.Configuration.Save();
-            refreshEquipmentPage(hiddenMod.SlotId);
+            refreshEquipmentPage(hiddenMod);
         }
 
         ImGui.EndTable();

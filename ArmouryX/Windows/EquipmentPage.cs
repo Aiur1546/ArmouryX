@@ -14,7 +14,7 @@ public sealed partial class EquipmentPage
 
     private readonly ArmouryX plugin;
     private readonly string slotName;
-    private readonly EquipSlotCategoryEnum slotId;
+    private readonly EquipSlotCategoryEnum? slotId;
     private readonly Dictionary<string, string?> coverPathCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ModSettingsState> modSettings = new(StringComparer.OrdinalIgnoreCase);
     private List<GearMod>? mods;
@@ -25,7 +25,7 @@ public sealed partial class EquipmentPage
     private string tagInput = string.Empty;
     private bool? loadedTemporarySettingsOption;
 
-    public EquipmentPage(ArmouryX plugin, string slotName, EquipSlotCategoryEnum slotId)
+    public EquipmentPage(ArmouryX plugin, string slotName, EquipSlotCategoryEnum? slotId)
     {
         this.plugin = plugin;
         this.slotName = slotName;
@@ -58,7 +58,7 @@ public sealed partial class EquipmentPage
         {
             using var mod = modList[index];
             if (plugin.Configuration.HiddenMods.Any(hidden =>
-                    hidden.SlotId == slotId &&
+                    hidden.SlotId == (slotId ?? (EquipSlotCategoryEnum)0) &&
                     string.Equals(hidden.ModDirectory, mod.Identifier, StringComparison.OrdinalIgnoreCase)))
                 continue;
 
@@ -259,7 +259,7 @@ public sealed partial class EquipmentPage
 
         if (IconButton.Draw("ArmouryX.Data.Pic.png", $"##CaptureMod{slotName}", "Capture screenshot") &&
             captureTask == null)
-            BeginCoverCapture(mod, mod.SlotItems[0]);
+            BeginCoverCapture(mod, slotId == null ? slotName : mod.SlotItems[0]);
 
         ImGui.SameLine();
         if (IconButton.Draw("ArmouryX.Data.Jump.png", $"##OpenMod{slotName}", "Open in Penumbra"))
@@ -305,10 +305,13 @@ public sealed partial class EquipmentPage
         ImGui.Separator();
     }
 
-    private bool SlotSelector(string name, EquipSlotCategoryEnum category)
+    private bool SlotSelector(string name, EquipSlotCategoryEnum? category)
     {
         if (string.IsNullOrWhiteSpace(name))
             return false;
+
+        if (category == null)
+            return name.Contains("/obj/hair/", StringComparison.OrdinalIgnoreCase);
 
         return plugin.Gears.TryGetValue(name, out var gear) && gear.SlotId == category;
     }
@@ -323,7 +326,7 @@ public sealed partial class EquipmentPage
             {
                 ModDirectory = mod.Directory,
                 ModName = mod.Name,
-                SlotId = slotId,
+                SlotId = slotId ?? (EquipSlotCategoryEnum)0,
                 SlotName = slotName
             });
             plugin.Configuration.Save();
