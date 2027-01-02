@@ -282,6 +282,5 @@ public class MainWindow : Window, IDisposable
             return;
         }
 
-        ArmouryX.Log.Debug($"Could not find an equipment page for hidden slot {hiddenMod.SlotId}.");
     }
 }

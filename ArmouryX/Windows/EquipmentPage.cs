@@ -142,7 +142,7 @@ public sealed partial class EquipmentPage
     {
         if (mods!.Count == 0)
         {
-            ImGui.TextUnformatted($"No mods changing {slotName.ToLowerInvariant()} equipment (s:1) were found.");
+            ImGui.TextUnformatted($"No mods were found.");
             return;
         }
 
@@ -311,7 +311,7 @@ public sealed partial class EquipmentPage
             return false;
 
         if (category == null)
-            return name.Contains("/obj/hair/", StringComparison.OrdinalIgnoreCase);
+            return name.Contains("Hair", StringComparison.OrdinalIgnoreCase);
 
         return plugin.Gears.TryGetValue(name, out var gear) && gear.SlotId == category;
     }
