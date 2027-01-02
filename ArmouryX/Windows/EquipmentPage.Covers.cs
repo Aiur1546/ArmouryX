@@ -65,7 +65,7 @@ public sealed partial class EquipmentPage
         {
             var coverDirectory = Path.Combine(
                 global::ArmouryX.ArmouryX.PluginInterface.ConfigDirectory.FullName,
-                "Simple-covers",
+                "Simple-cover",
                 SanitizeDirectoryName(request.ModName),
                 SanitizeDirectoryName(request.ItemName));
             Directory.CreateDirectory(coverDirectory);
@@ -78,15 +78,6 @@ public sealed partial class EquipmentPage
             } while (File.Exists(destinationPath));
 
             File.WriteAllBytes(destinationPath, task.Result);
-            if (!plugin.Configuration.SimpleCoversByEquipment.TryGetValue(request.ModDirectory, out var equipmentCovers))
-            {
-                equipmentCovers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                plugin.Configuration.SimpleCoversByEquipment.Add(request.ModDirectory, equipmentCovers);
-            }
-
-            equipmentCovers[request.ItemName] = destinationPath;
-            plugin.Configuration.SimpleCovers[request.ModDirectory] = destinationPath;
-            plugin.Configuration.Save();
             coverPathCache[request.ModDirectory] = destinationPath;
             ArmouryX.Log.Information($"Screenshot saved as the mod card cover: {destinationPath}");
         }
@@ -139,29 +130,15 @@ public sealed partial class EquipmentPage
             coverPathCache.Remove(mod.Directory);
         }
 
-        var localCoverPaths = new List<string>();
-        if (plugin.Configuration.SimpleCoversByEquipment.TryGetValue(mod.Directory, out var equipmentCovers))
-        {
-            foreach (var itemName in mod.SlotItems)
-            {
-                if (equipmentCovers.TryGetValue(itemName, out var itemCoverPath) && File.Exists(itemCoverPath))
-                    localCoverPaths.Add(itemCoverPath);
-            }
-        }
-
-        // Older configurations stored one cover per mod; reuse it only when its folder identifies a slot.
-        if (plugin.Configuration.SimpleCovers.TryGetValue(mod.Directory, out var previousCoverPath) &&
-            File.Exists(previousCoverPath) &&
-            mod.SlotItems.Any(itemName =>
-                string.Equals(
-                    Path.GetFileName(Path.GetDirectoryName(previousCoverPath)),
-                    SanitizeDirectoryName(itemName),
-                    StringComparison.OrdinalIgnoreCase)))
-        {
-            localCoverPaths.Add(previousCoverPath);
-        }
-
-        var coverPath = localCoverPaths
+        var modCoverDirectory = Path.Combine(
+            global::ArmouryX.ArmouryX.PluginInterface.ConfigDirectory.FullName,
+            "Simple-cover",
+            SanitizeDirectoryName(mod.Name));
+        var coverPath = mod.SlotItems
+            .Select(itemName => Path.Combine(modCoverDirectory, SanitizeDirectoryName(itemName)))
+            .Where(Directory.Exists)
+            .SelectMany(directory => Directory.EnumerateFiles(directory))
+            .Where(CoverCapture.IsImageFile)
             .OrderByDescending(File.GetLastWriteTimeUtc)
             .FirstOrDefault();
         coverPathCache[mod.Directory] = coverPath;

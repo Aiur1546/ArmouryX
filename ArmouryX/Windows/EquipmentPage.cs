@@ -259,7 +259,7 @@ public sealed partial class EquipmentPage
 
         if (IconButton.Draw("ArmouryX.Data.Pic.png", $"##CaptureMod{slotName}", "Capture screenshot") &&
             captureTask == null)
-            BeginCoverCapture(mod, slotId == null ? slotName : mod.SlotItems[0]);
+            BeginCoverCapture(mod, mod.SlotItems[0]);
 
         ImGui.SameLine();
         if (IconButton.Draw("ArmouryX.Data.Jump.png", $"##OpenMod{slotName}", "Open in Penumbra"))

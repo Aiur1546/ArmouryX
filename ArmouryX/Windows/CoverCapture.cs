@@ -8,6 +8,9 @@ namespace ArmouryX.Windows;
 
 internal static class CoverCapture
 {
+    public static bool IsImageFile(string path)
+        => Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".bmp" or ".webp";
+
     public static async Task<byte[]> CaptureAsync(
         uint viewportId,
         int width,

@@ -14,8 +14,8 @@ public class MainWindow : Window, IDisposable
     private enum Page
     {
         Home,
-        Head,
         Hair,
+        Head,
         Body,
         Hands,
         Legs,
@@ -31,8 +31,8 @@ public class MainWindow : Window, IDisposable
 
     private static readonly (Page Page, string Label, EquipSlotCategoryEnum? Slot)[] EquipmentPageDefinitions =
     [
-        (Page.Head, "Head", EquipSlotCategoryEnum.Head),
         (Page.Hair, "Hair", null),
+        (Page.Head, "Head", EquipSlotCategoryEnum.Head),
         (Page.Body, "Body", EquipSlotCategoryEnum.Body),
         (Page.Hands, "Hands", EquipSlotCategoryEnum.Gloves),
         (Page.Legs, "Legs", EquipSlotCategoryEnum.Legs),

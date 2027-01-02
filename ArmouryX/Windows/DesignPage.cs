@@ -14,6 +14,7 @@ public sealed class DesignPage
 {
     private readonly ArmouryX plugin;
     private Dictionary<Guid, (string DisplayName, string FullPath, uint DisplayColor, bool ShownInQdb)>? designs;
+    private readonly Dictionary<Guid, string?> coverPathCache = [];
     private string? loadError;
     private Guid? selectedDesignId;
     private string searchText = string.Empty;
@@ -44,6 +45,7 @@ public sealed class DesignPage
         designs = null;
         loadError = null;
         selectedDesignId = null;
+        coverPathCache.Clear();
 
         if (!plugin.Glamourer.IsAvailable)
         {
@@ -377,7 +379,7 @@ public sealed class DesignPage
         {
             var destinationPath = GetCoverPath(designId.Value, ".png");
             File.WriteAllBytes(destinationPath, task.Result);
-            SetCoverPath(designId.Value, destinationPath);
+            coverPathCache[designId.Value] = destinationPath;
             ArmouryX.Log.Debug($"Cover captured for {design.DisplayName}.");
         }
         catch (IOException exception)
@@ -398,7 +400,7 @@ public sealed class DesignPage
     {
         var coverDirectory = Path.Combine(
             global::ArmouryX.ArmouryX.PluginInterface.ConfigDirectory.FullName,
-            "design-covers",
+            "Design-cover",
             designId.ToString("D"));
         Directory.CreateDirectory(coverDirectory);
 
@@ -412,15 +414,10 @@ public sealed class DesignPage
         return destinationPath;
     }
 
-    private void SetCoverPath(Guid designId, string path)
-    {
-        plugin.Configuration.DesignCovers[designId] = path;
-        plugin.Configuration.Save();
-    }
-
     private bool DrawCoverImage(Guid designId, Vector2 imageMin, Vector2 imageMax)
     {
-        if (!plugin.Configuration.DesignCovers.TryGetValue(designId, out var coverPath) || !File.Exists(coverPath))
+        var coverPath = GetCoverPath(designId);
+        if (coverPath == null || !File.Exists(coverPath))
             return false;
 
         var texture = global::ArmouryX.ArmouryX.TextureProvider.GetFromFileAbsolute(coverPath).GetWrapOrEmpty();
@@ -453,6 +450,30 @@ public sealed class DesignPage
             0xFFFFFFFF,
             3f);
         return true;
+    }
+
+    private string? GetCoverPath(Guid designId)
+    {
+        if (coverPathCache.TryGetValue(designId, out var cachedPath))
+        {
+            if (cachedPath == null || File.Exists(cachedPath))
+                return cachedPath;
+
+            coverPathCache.Remove(designId);
+        }
+
+        var coverDirectory = Path.Combine(
+            global::ArmouryX.ArmouryX.PluginInterface.ConfigDirectory.FullName,
+            "Design-cover",
+            designId.ToString("D"));
+        var coverPath = Directory.Exists(coverDirectory)
+            ? Directory.EnumerateFiles(coverDirectory)
+                .Where(CoverCapture.IsImageFile)
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .FirstOrDefault()
+            : null;
+        coverPathCache[designId] = coverPath;
+        return coverPath;
     }
 
     private void DrawCoverPreview(Guid designId)

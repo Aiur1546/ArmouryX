@@ -64,14 +64,14 @@ public sealed class HomePage
         ImGui.Separator();
         DrawCoverManagement(
             "Design covers",
-            GetCoverDirectory("design-covers"),
+            GetCoverDirectory("Design-cover"),
             CleanDesignCovers,
             ClearDesignCovers);
 
         ImGui.Separator();
         DrawCoverManagement(
             "Mod covers",
-            GetCoverDirectory("Simple-covers"),
+            GetCoverDirectory("Simple-cover"),
             CleanModCovers,
             ClearModCovers);
     }
@@ -202,99 +202,44 @@ public sealed class HomePage
 
     private void CleanDesignCovers()
     {
-        var directory = GetCoverDirectory("design-covers");
-        var retainedCovers = CleanLatestPerDirectory(directory);
-
-        foreach (var (designId, path) in configuration.DesignCovers.ToList())
-        {
-            if (!IsWithinDirectory(path, directory))
-                continue;
-
-            var coverDirectory = Path.GetDirectoryName(Path.GetFullPath(path))!;
-            if (retainedCovers.TryGetValue(coverDirectory, out var retainedPath))
-                configuration.DesignCovers[designId] = retainedPath;
-            else
-                configuration.DesignCovers.Remove(designId);
-        }
-
-        configuration.Save();
+        CleanLatestPerDirectory(GetCoverDirectory("Design-cover"));
         ArmouryX.Log.Debug("Design covers cleaned; retained the latest cover per design.");
     }
 
     private void ClearDesignCovers()
     {
-        DeleteCoverFiles(GetCoverDirectory("design-covers"));
-        configuration.DesignCovers.Clear();
-        configuration.Save();
+        DeleteCoverFiles(GetCoverDirectory("Design-cover"));
         ArmouryX.Log.Debug("All design covers cleared.");
     }
 
     private void CleanModCovers()
     {
-        var directory = GetCoverDirectory("Simple-covers");
-        var retainedCovers = CleanLatestPerDirectory(directory, true);
-
-        UpdateCoverPaths(configuration.SimpleCovers, directory, retainedCovers, true);
-        foreach (var (modDirectory, equipmentCovers) in configuration.SimpleCoversByEquipment.ToList())
-        {
-            UpdateCoverPaths(equipmentCovers, directory, retainedCovers, true);
-            if (equipmentCovers.Count == 0)
-                configuration.SimpleCoversByEquipment.Remove(modDirectory);
-        }
-
-        configuration.Save();
-        ArmouryX.Log.Debug("Mod covers cleaned; retained the latest cover per mod.");
+        CleanLatestPerDirectory(GetCoverDirectory("Simple-cover"));
+        ArmouryX.Log.Debug("Mod covers cleaned; retained the latest cover per item.");
     }
 
     private void ClearModCovers()
     {
-        DeleteCoverFiles(GetCoverDirectory("Simple-covers"));
-        configuration.SimpleCovers.Clear();
-        configuration.SimpleCoversByEquipment.Clear();
-        configuration.Save();
+        DeleteCoverFiles(GetCoverDirectory("Simple-cover"));
         ArmouryX.Log.Debug("All mod covers cleared.");
     }
 
-    private static Dictionary<string, string> CleanLatestPerDirectory(string directory, bool groupByMod = false)
+    private static void CleanLatestPerDirectory(string directory)
     {
-        var retainedCovers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (!Directory.Exists(directory))
-            return retainedCovers;
+            return;
 
         foreach (var group in EnumerateCoverFiles(directory).GroupBy(
-                     path => GetCoverGroupDirectory(path, directory, groupByMod),
+                     path => Path.GetDirectoryName(Path.GetFullPath(path))!,
                      StringComparer.OrdinalIgnoreCase))
         {
             var orderedFiles = group
+                .Where(CoverCapture.IsImageFile)
                 .OrderByDescending(File.GetLastWriteTimeUtc)
                 .ThenBy(path => path, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            var latest = orderedFiles[0];
-            retainedCovers.Add(group.Key, latest);
-
             foreach (var oldCover in orderedFiles.Skip(1))
                 File.Delete(oldCover);
-        }
-
-        return retainedCovers;
-    }
-
-    private static void UpdateCoverPaths(
-        System.Collections.Generic.Dictionary<string, string> coverPaths,
-        string rootDirectory,
-        System.Collections.Generic.Dictionary<string, string> retainedCovers,
-        bool groupByMod = false)
-    {
-        foreach (var (key, path) in coverPaths.ToList())
-        {
-            if (!IsWithinDirectory(path, rootDirectory))
-                continue;
-
-            var coverDirectory = GetCoverGroupDirectory(path, rootDirectory, groupByMod);
-            if (retainedCovers.TryGetValue(coverDirectory, out var retainedPath))
-                coverPaths[key] = retainedPath;
-            else
-                coverPaths.Remove(key);
         }
     }
 
@@ -316,28 +261,6 @@ public sealed class HomePage
                 RecurseSubdirectories = true,
                 AttributesToSkip = FileAttributes.ReparsePoint
             }).ToArray();
-
-    private static string GetCoverGroupDirectory(string path, string rootDirectory, bool groupByMod)
-    {
-        var fullPath = Path.GetFullPath(path);
-        if (!groupByMod)
-            return Path.GetDirectoryName(fullPath)!;
-
-        var relativePath = Path.GetRelativePath(rootDirectory, fullPath);
-        var modDirectory = relativePath.Split(
-            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-            StringSplitOptions.RemoveEmptyEntries)[0];
-        return Path.Combine(Path.GetFullPath(rootDirectory), modDirectory);
-    }
-
-    private static bool IsWithinDirectory(string path, string directory)
-    {
-        var fullPath = Path.GetFullPath(path);
-        var fullDirectory = Path.GetFullPath(directory)
-            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-            + Path.DirectorySeparatorChar;
-        return fullPath.StartsWith(fullDirectory, StringComparison.OrdinalIgnoreCase);
-    }
 
     private static void RunCoverAction(Action action, string actionName)
     {
