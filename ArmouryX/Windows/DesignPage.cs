@@ -134,7 +134,7 @@ public sealed class DesignPage
             .Where(design => design.Value.DisplayName.Contains(searchText, StringComparison.OrdinalIgnoreCase))
             .Where(design =>
                 selectedTagFilters.Count == 0 ||
-                (plugin.Configuration.DesignTags.TryGetValue(design.Key, out var tags) &&
+                (plugin.DesignTagStorage.TryGetTags(design.Key, out var tags) &&
                  TagUi.MatchesTagFilters(tags, selectedTagFilters)))
             .OrderBy(design => design.Value.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -272,7 +272,7 @@ public sealed class DesignPage
         }
 
         var designId = selectedDesignId.Value;
-        var tags = plugin.Configuration.DesignTags.TryGetValue(designId, out var assignedTags)
+        var tags = plugin.DesignTagStorage.TryGetTags(designId, out var assignedTags)
             ? assignedTags
             : [];
         TagUi.DrawEntityTags(
@@ -282,17 +282,17 @@ public sealed class DesignPage
             ref tagInput,
             name =>
             {
-                if (!plugin.Configuration.DesignTags.ContainsKey(designId))
-                    plugin.Configuration.DesignTags[designId] = tags;
-                tags.Add(name);
-                plugin.Configuration.Save();
+                var assignedTags = plugin.DesignTagStorage.GetOrAddTags(designId);
+                if (!assignedTags.Contains(name, StringComparer.OrdinalIgnoreCase))
+                    assignedTags.Add(name);
+                plugin.SaveDesignTags();
             },
             name =>
             {
                 tags.RemoveAll(tag => string.Equals(tag, name, StringComparison.OrdinalIgnoreCase));
                 if (tags.Count == 0)
-                    plugin.Configuration.DesignTags.Remove(designId);
-                plugin.Configuration.Save();
+                    plugin.DesignTagStorage.RemoveIfEmpty(designId);
+                plugin.SaveDesignTags();
             });
 
         if (captureTask != null)

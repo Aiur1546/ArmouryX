@@ -1,4 +1,5 @@
-﻿using Dalamud.Game.Command;
+﻿using System.IO;
+using Dalamud.Game.Command;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Interface.Windowing;
@@ -27,6 +28,9 @@ public sealed class ArmouryX : IDalamudPlugin
     private const string CommandName = "/pax";
 
     public Configuration Configuration { get; init; }
+    public TagStorage TagStorage { get; }
+    public ModTagStorage ModTagStorage { get; }
+    public DesignTagStorage DesignTagStorage { get; }
     public PenumbraIpc Penumbra { get; }
     public GlamourerIpc Glamourer { get; }
     public Dictionary<string, Gear> Gears { get; }
@@ -41,6 +45,12 @@ public sealed class ArmouryX : IDalamudPlugin
         Penumbra = new PenumbraIpc();
         Glamourer = new GlamourerIpc();
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        TagStorage = new TagStorage(
+            Path.Combine(PluginInterface.ConfigDirectory.FullName, "Tags.json"));
+        ModTagStorage = new ModTagStorage(
+            Path.Combine(PluginInterface.ConfigDirectory.FullName, "ModTags.json"));
+        DesignTagStorage = new DesignTagStorage(
+            Path.Combine(PluginInterface.ConfigDirectory.FullName, "DesignTags.json"));
 
         MainWindow = new MainWindow(this);
 
@@ -90,6 +100,9 @@ public sealed class ArmouryX : IDalamudPlugin
         CommandManager.RemoveHandler(CommandName);
         ECommonsMain.Dispose();
     }
+
+    public void SaveTags() => TagStorage.Save();
+    public void SaveDesignTags() => DesignTagStorage.Save();
 
     private void OnCommand(string command, string args)
     {

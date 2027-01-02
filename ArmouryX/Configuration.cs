@@ -15,9 +15,6 @@ public class Configuration : IPluginConfiguration
     public Dictionary<string, TryOnModInfo> TryOnMods { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public List<string> DesignGroupWhitelist { get; set; } = [];
     public List<HiddenModInfo> HiddenMods { get; set; } = [];
-    public List<TagInfo> Tags { get; set; } = [];
-    public Dictionary<Guid, List<string>> DesignTags { get; set; } = new();
-    public Dictionary<string, List<string>> ModTags { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     // The below exists just to make saving less cumbersome
     public void Save()

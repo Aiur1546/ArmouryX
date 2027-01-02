@@ -4,5 +4,5 @@ namespace ArmouryX.Data;
 public sealed class TagInfo
 {
     public string Name { get; set; } = string.Empty;
-    public uint Color { get; set; } = 0x4D8DFF;
+    public uint RGB { get; set; } = 0x4D8DFF;
 }

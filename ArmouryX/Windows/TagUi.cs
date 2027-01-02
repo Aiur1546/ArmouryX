@@ -11,7 +11,7 @@ internal static class TagUi
         string id,
         HashSet<string> selectedTags)
     {
-        selectedTags.RemoveWhere(name => !plugin.Configuration.Tags.Any(tag =>
+        selectedTags.RemoveWhere(name => !plugin.TagStorage.Tags.Any(tag =>
             string.Equals(tag.Name, name, StringComparison.OrdinalIgnoreCase)));
 
         if (ImGui.Button($"Filter by tags##{id}"))
@@ -19,13 +19,13 @@ internal static class TagUi
 
         if (ImGui.BeginPopup($"TagFilterPopup:{id}"))
         {
-            if (plugin.Configuration.Tags.Count == 0)
+            if (plugin.TagStorage.Tags.Count == 0)
             {
                 ImGui.TextUnformatted("No tags are available.");
             }
             else
             {
-                foreach (var tag in plugin.Configuration.Tags)
+                foreach (var tag in plugin.TagStorage.Tags)
                 {
                     var isSelected = selectedTags.Contains(tag.Name);
                     if (ImGui.Checkbox($"{tag.Name}##Filter:{id}:{tag.Name}", ref isSelected))
@@ -45,11 +45,11 @@ internal static class TagUi
         var rowStart = ImGui.GetCursorPosX();
         var rowWidth = ImGui.GetContentRegionAvail().X;
         var isFirst = true;
-        foreach (var tag in plugin.Configuration.Tags.Where(tag => selectedTags.Contains(tag.Name)).ToList())
+        foreach (var tag in plugin.TagStorage.Tags.Where(tag => selectedTags.Contains(tag.Name)).ToList())
         {
             var labelWidth = ImGui.CalcTextSize(tag.Name).X + ImGui.GetStyle().FramePadding.X * 2;
             PlaceNext(labelWidth, ref isFirst, ref rowStart, rowWidth);
-            PushTagColors(tag.Color);
+            PushTagColors(tag.RGB);
             ImGui.Button($"{tag.Name}##ActiveFilter:{id}:{tag.Name}");
             var remove = ImGui.IsItemHovered() && ImGui.IsItemClicked(ImGuiMouseButton.Right);
             ImGui.PopStyleColor(4);
@@ -76,10 +76,10 @@ internal static class TagUi
         var rowWidth = ImGui.GetContentRegionAvail().X;
         var isFirst = true;
         var orderedTags = assignedTags
-            .Select(name => plugin.Configuration.Tags.FirstOrDefault(tag =>
+            .Select(name => plugin.TagStorage.Tags.FirstOrDefault(tag =>
                 string.Equals(tag.Name, name, StringComparison.OrdinalIgnoreCase)))
             .Where(tag => tag != null)
-            .OrderBy(tag => plugin.Configuration.Tags.IndexOf(tag!))
+            .OrderBy(tag => plugin.TagStorage.Tags.IndexOf(tag!))
             .Select(tag => tag!)
             .ToList();
 
@@ -88,7 +88,7 @@ internal static class TagUi
             var labelWidth = ImGui.CalcTextSize(tag.Name).X + ImGui.GetStyle().FramePadding.X * 2;
             PlaceNext(labelWidth, ref isFirst, ref rowStart, rowWidth);
 
-            PushTagColors(tag.Color);
+            PushTagColors(tag.RGB);
             ImGui.Button($"{tag.Name}##Tag:{id}:{tag.Name}");
             var hovered = ImGui.IsItemHovered();
             var remove = hovered &&
@@ -153,12 +153,13 @@ internal static class TagUi
 
         foreach (var name in names)
         {
-            var existingTag = plugin.Configuration.Tags.FirstOrDefault(tag =>
+            var existingTag = plugin.TagStorage.Tags.FirstOrDefault(tag =>
                 string.Equals(tag.Name, name, StringComparison.OrdinalIgnoreCase));
             if (existingTag == null)
             {
                 existingTag = new TagInfo { Name = name };
-                plugin.Configuration.Tags.Add(existingTag);
+                plugin.TagStorage.Tags.Add(existingTag);
+                plugin.SaveTags();
             }
 
             addTag(existingTag.Name);
@@ -180,9 +181,9 @@ internal static class TagUi
         PlaceNext(labelWidth, ref isFirst, ref rowStart, rowWidth);
 
         var color = new Vector4(
-            ((tag.Color >> 16) & 0xFF) / 255f,
-            ((tag.Color >> 8) & 0xFF) / 255f,
-            (tag.Color & 0xFF) / 255f,
+            ((tag.RGB >> 16) & 0xFF) / 255f,
+            ((tag.RGB >> 8) & 0xFF) / 255f,
+            (tag.RGB & 0xFF) / 255f,
             1f);
         ImGui.PushStyleColor(ImGuiCol.Button, color);
         ImGui.Button($"{tag.Name}##ManagedTag:{id}");
@@ -218,8 +219,8 @@ internal static class TagUi
         {
             if (ImGui.Button($"Save##TagColor:{id}"))
             {
-                tag.Color = color;
-                plugin.Configuration.Save();
+                tag.RGB = color;
+                plugin.SaveTags();
                 ImGui.CloseCurrentPopup();
             }
         }

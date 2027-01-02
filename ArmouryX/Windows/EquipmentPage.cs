@@ -150,7 +150,7 @@ public sealed partial class EquipmentPage
             .Where(mod => mod.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase))
             .Where(mod =>
                 selectedTagFilters.Count == 0 ||
-                (plugin.Configuration.ModTags.TryGetValue(mod.Directory, out var tags) &&
+                (plugin.ModTagStorage.TryGetTags(mod.Directory, out var tags) &&
                  TagUi.MatchesTagFilters(tags, selectedTagFilters)))
             .ToList();
         if (visibleMods.Count == 0)
@@ -277,7 +277,7 @@ public sealed partial class EquipmentPage
             return;
         }
 
-        var tags = plugin.Configuration.ModTags.TryGetValue(mod.Directory, out var assignedTags)
+        var tags = plugin.ModTagStorage.TryGetTags(mod.Directory, out var assignedTags)
             ? assignedTags
             : [];
         TagUi.DrawEntityTags(
@@ -287,17 +287,17 @@ public sealed partial class EquipmentPage
             ref tagInput,
             name =>
             {
-                if (!plugin.Configuration.ModTags.ContainsKey(mod.Directory))
-                    plugin.Configuration.ModTags[mod.Directory] = tags;
-                tags.Add(name);
-                plugin.Configuration.Save();
+                var assignedTags = plugin.ModTagStorage.GetOrAddTags(mod.Directory);
+                if (!assignedTags.Contains(name, StringComparer.OrdinalIgnoreCase))
+                    assignedTags.Add(name);
+                plugin.ModTagStorage.Save();
             },
             name =>
             {
                 tags.RemoveAll(tag => string.Equals(tag, name, StringComparison.OrdinalIgnoreCase));
                 if (tags.Count == 0)
-                    plugin.Configuration.ModTags.Remove(mod.Directory);
-                plugin.Configuration.Save();
+                    plugin.ModTagStorage.RemoveIfEmpty(mod.Directory);
+                plugin.ModTagStorage.Save();
             });
 
         DrawModSettings(mod);
