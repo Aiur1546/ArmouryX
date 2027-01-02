@@ -46,9 +46,6 @@ public sealed partial class EquipmentPage
                 ArmouryX.Log.Debug($"Could not update priority for {mod.Name}: {result}");
         }
 
-        if (slotId == null)
-            return;
-
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         var availableWidth = ImGui.GetContentRegionAvail().X;
         var buttonsPerRow = Math.Max(

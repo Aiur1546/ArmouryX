@@ -29,9 +29,8 @@ public class MainWindow : Window, IDisposable
         HiddenMods
     }
 
-    private static readonly (Page Page, string Label, EquipSlotCategoryEnum? Slot)[] EquipmentPageDefinitions =
+    private static readonly (Page Page, string Label, EquipSlotCategoryEnum Slot)[] EquipmentPageDefinitions =
     [
-        (Page.Hair, "Hair", null),
         (Page.Head, "Head", EquipSlotCategoryEnum.Head),
         (Page.Body, "Body", EquipSlotCategoryEnum.Body),
         (Page.Hands, "Hands", EquipSlotCategoryEnum.Gloves),
@@ -45,6 +44,7 @@ public class MainWindow : Window, IDisposable
 
     private readonly ArmouryX plugin;
     private readonly HomePage homePage;
+    private readonly HairPage hairPage;
     private readonly DesignPage designPage;
     private readonly TagsPage tagsPage;
     private readonly HiddenModsPage hiddenModsPage;
@@ -63,6 +63,7 @@ public class MainWindow : Window, IDisposable
         };
 
         homePage = new HomePage(plugin);
+        hairPage = new HairPage(plugin);
         designPage = new DesignPage(plugin);
         tagsPage = new TagsPage(plugin);
         equipmentPages = EquipmentPageDefinitions.ToDictionary(
@@ -81,6 +82,7 @@ public class MainWindow : Window, IDisposable
 
     public void Dispose()
     {
+        hairPage.Dispose();
         designPage.Dispose();
         foreach (var equipmentPage in equipmentPages.Values)
             equipmentPage.Dispose();
@@ -134,6 +136,9 @@ public class MainWindow : Window, IDisposable
                                 "ArmouryX.Data.Info.png"))
                             designPage.Load();
 
+                        if (DrawSidebarButton(Page.Hair, "Hair", "H", hairPage.TotalCount))
+                            hairPage.Load();
+
                         foreach (var definition in EquipmentPageDefinitions)
                         {
                             var equipmentPage = equipmentPages[definition.Page];
@@ -170,6 +175,9 @@ public class MainWindow : Window, IDisposable
                 break;
             case Page.Design:
                 designPage.Draw();
+                break;
+            case Page.Hair:
+                hairPage.Draw();
                 break;
             case Page.HiddenMods:
                 hiddenModsPage.Draw();
@@ -269,13 +277,13 @@ public class MainWindow : Window, IDisposable
     {
         if (string.Equals(hiddenMod.SlotName, "Hair", StringComparison.OrdinalIgnoreCase))
         {
-            equipmentPages[Page.Hair].Load();
+            hairPage.Load();
             return;
         }
 
         foreach (var definition in EquipmentPageDefinitions)
         {
-            if (definition.Page == Page.Hair || definition.Slot != hiddenMod.SlotId)
+            if (definition.Slot != hiddenMod.SlotId)
                 continue;
 
             equipmentPages[definition.Page].Load();

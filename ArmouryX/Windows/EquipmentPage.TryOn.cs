@@ -14,36 +14,37 @@ public sealed partial class EquipmentPage
     {
         if (!plugin.Glamourer.IsAvailable)
         {
-            ArmouryX.Log.Debug("Glamourer IPC is unavailable.");
+            ArmouryX.Log.Error("Glamourer IPC is unavailable.");
             return;
         }
 
         if (!plugin.Penumbra.IsAvailable)
         {
-            ArmouryX.Log.Debug("Penumbra IPC is unavailable.");
+            ArmouryX.Log.Error("Penumbra IPC is unavailable.");
             return;
         }
 
         var localPlayer = global::ArmouryX.ArmouryX.ClientState.LocalPlayer;
         if (localPlayer == null)
         {
-            ArmouryX.Log.Debug("Your character is not currently available.");
+            ArmouryX.Log.Error("Your character is not currently available.");
             return;
         }
 
-        if (slotId is not { } category ||
+        var category = slotId;
+        if (
             !plugin.Gears.TryGetValue(itemName, out var gear) ||
             gear.SlotId != category ||
             !TryGetApiEquipSlot(category, out var equipSlot))
         {
-            ArmouryX.Log.Debug($"Could not determine the equipment slot for {itemName}.");
+            ArmouryX.Log.Error($"Could not determine the equipment slot for {itemName}.");
             return;
         }
 
         var (objectValid, _, collection) = plugin.Penumbra.GetCollectionForObject(localPlayer.ObjectIndex);
         if (!objectValid)
         {
-            ArmouryX.Log.Debug("Penumbra could not determine the current collection.");
+            ArmouryX.Log.Error("Penumbra could not determine the current collection.");
             return;
         }
 
@@ -125,7 +126,6 @@ public sealed partial class EquipmentPage
         plugin.Configuration.TryOnMods[tryOnKey] = currentTryOn;
         plugin.Configuration.Save();
         LoadModSettings(mod);
-        ArmouryX.Log.Debug($"Trying on {itemName} with {mod.Name}.");
     }
 
     private PenumbraApiEc SetTryOnModEnabled(int objectIndex, TryOnModInfo tryOn, bool enabled)
